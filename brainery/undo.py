@@ -34,6 +34,8 @@ def native(path):
 def relative(path):
     p = inside(path)
     rel = p.relative_to(root())
+    if "private" in (part.lower() for part in rel.parts):
+        raise ValueError("Private files must never be copied")
     if not rel.parts or rel.parts[0].lower() == ".brainery":
         raise ValueError("Expected a vault item outside the ledger")
     if any(part.endswith((" ", ".")) or ":" in part for part in rel.parts) and os.name == "nt":
@@ -45,6 +47,9 @@ def relative(path):
         if native(parent).is_symlink():
             raise ValueError("Linked paths are unsupported")
     return rel.as_posix()
+
+
+SETUP_RECORDS = {".brainery/manifest.json", ".brainery/check.json", ".brainery/retention.json"}
 
 
 def item(name):
@@ -159,6 +164,18 @@ class Batch:
             raise ValueError("Expected a new regular file")
         self._step("new", path=relative(path))
 
+    def setup_record(self, name):
+        """Snapshot only setup metadata, never ledger files or hook state."""
+        if name not in SETUP_RECORDS:
+            raise ValueError("Unknown setup record")
+        path = inside(name)
+        if path.is_symlink():
+            raise ValueError("Linked record")
+        if path.exists():
+            self._step("edit", path=name, backup=snapshot(self.id, path))
+        else:
+            self._step("new", path=name)
+
     def prepend(self, path, line):
         if "\n" in line or "\r" in line:
             raise ValueError("Expected one line")
@@ -216,7 +233,13 @@ def restore(batch, backup, path):
 
 
 def reverse(row):
-    op, batch, path = row["op"], row["batch"], item(row["path"])
+    op, batch = row["op"], row["batch"]
+    if row["path"] in SETUP_RECORDS and op in ("edit", "new"):
+        path = inside(row["path"])
+        if path.is_symlink():
+            raise ValueError("Linked record")
+    else:
+        path = item(row["path"])
     if op == "edit":
         return restore(batch, row["backup"], path)
     elif op == "new":

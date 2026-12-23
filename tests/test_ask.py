@@ -100,7 +100,7 @@ class Search(Vault):
         env = os.environ.copy()
         env.pop("BRAINERY_ROOT", None)
         vault = self.root / "vault"
-        shutil.copytree(REPO / "template", vault)
+        shutil.copytree(REPO / "examples", vault)
         shutil.copytree(REPO / "brainery", vault / "brainery")
         def run(*args):
             return self.cli("-m", "brainery.ask", *args, cwd=vault, env=env)

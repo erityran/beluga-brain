@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from brainery import inside, root, state
 
-LIMIT = 9500
+LIMIT = 9499
 
 
 def location(data):
@@ -27,7 +27,9 @@ def tool_file(data):
     name = args.get("file_path")
     if not isinstance(name, str) or not name or not location(data):
         return None
-    return inside(location(data) / name).relative_to(root())
+    path = inside(location(data) / name).relative_to(root())
+    if "private" not in (p.lower() for p in path.parts):
+        return path
 
 
 @contextmanager
@@ -69,7 +71,19 @@ def handle(raw, event, callback):
 
 
 def run(event, callback):
-    output = handle(sys.stdin.buffer.read(), event, callback)
+    raw = sys.stdin.buffer.read()
+    output = handle(raw, event, callback)
     if output:
+        if event == "SessionStart":
+            try:
+                data = json.loads(raw.decode("utf-8-sig", "replace"))
+                if location(data) != root() or data.get("source", "startup") != "startup":
+                    raise ValueError("Only a new root chat counts as setup proof")
+                generation = json.loads(inside(".brainery/manifest.json").read_bytes())["generation"]
+                marker = inside(state() / ("startup-" + callback.__name__ + ".json"))
+                marker.write_text(json.dumps({"generation": generation, "root": str(root())}),
+                                  encoding="utf-8")
+            except (ValueError, KeyError, OSError, TypeError):
+                pass
         # Pipe encodings on Windows can corrupt non-ASCII paths.
         sys.stdout.buffer.write(json.dumps(output, ensure_ascii=False).encode("utf-8", "replace"))

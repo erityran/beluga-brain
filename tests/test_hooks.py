@@ -22,6 +22,8 @@ class Hooks(Vault):
     def setUp(self):
         super().setUp()
         shutil.copytree(REPO / "template", self.root, dirs_exist_ok=True)
+        shutil.copytree(REPO / "examples", self.root, dirs_exist_ok=True)
+        shutil.copyfile(self.root / "hooks.json", self.root / ".claude/settings.json")
 
     def test_trigger_messages(self):
         catalog = branches()

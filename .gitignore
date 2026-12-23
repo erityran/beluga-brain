@@ -7,3 +7,6 @@ vault/
 .claude/settings.local.json
 .DS_Store
 Thumbs.db
+.brainery-removed/
+knowledge/private/
+template/knowledge/private/

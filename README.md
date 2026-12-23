@@ -20,25 +20,51 @@ flowchart LR
 
 ## Quick start
 
-Use Python 3.10 or newer with SQLite FTS5 on Windows, macOS or Linux. The tools use only the standard library. Run these commands from the repository root with `BRAINERY_ROOT` unset. The copy command expects a new folder named `vault`.
+Open **Claude Code** in the folder where you want to keep your notes. Paste this sentence.
+
+> Download the latest Brainery release from https://github.com/erityran/brainery into a temporary folder, then follow its SETUP.md to set up a brain in this folder.
+
+Review the changes and trust only a folder you recognize. Open a new chat there and ask “What do you know about me, and what is the check word?” Then say “Check my brain”. A web chat cannot run project hooks. Other local agents can read [AGENTS.md](template/AGENTS.md) manually.
+
+### Terminal setup
+
+Use Python 3.9 or newer with SQLite FTS5. From a separate release folder run one of these commands, replacing the destination with your own folder. No extra packages are needed.
 
 ```sh
-python -c "import shutil; shutil.copytree('template', 'vault'); shutil.copytree('brainery', 'vault/brainery')"
-cd vault
-python -m brainery.ask --refresh
-python -m brainery.ask yedekleme ne zaman
+# Windows
+py -3 brainery/setup.py --target "../my notes"
+# macOS or Linux
+python3 brainery/setup.py --target "../my notes"
 ```
 
-Look for `knowledge/backup.md` and the sample backup time of **02:00 UTC**. Try `python -m brainery.ask release checklist` next. Each search checks for changed, added and removed files. It prints up to six excerpts with file names and starting lines, then up to four more paths.
+Enter accepts each default. Review the preview before you approve. For a read-only check use `detect` or `plan` before `--target`. [SETUP.md](SETUP.md) has the questions and fixes. Setup validates both project settings files and adds [exec-form hooks](https://code.claude.com/docs/en/hooks) to `.claude/settings.local.json`. The hooks use the tested interpreter’s full path. No shell is needed. Start in the installed folder. If it moves or Python changes, rerun setup.
 
-If your interpreter is called `python3`, use that name in the commands and in `.claude/settings.json`. Open Claude Code in the new `vault` folder so the relative commands resolve. Review the project hooks before enabling them. Try asking about a deployment plan to load `brain/Rules/Release.md`. For an agent without hooks, start at [AGENTS.md](template/AGENTS.md).
+In the installed folder, use your working Python command in place of `python` below.
 
-The default vault is the folder containing the `brainery/` package. Set `BRAINERY_ROOT` to an absolute folder path to point the tools elsewhere. You can then run `python -m brainery.ask` from the repository root. The setting changes the data location, so keep the package and hook commands available to the interpreter.
+```sh
+python -m brainery.check
+python -m brainery.ask quartzpinewheel
+python -m brainery.ask --refresh
+```
+
+Look for `knowledge/setup-check.md`. Search refreshes on every query and returns up to six excerpts with line numbers and four more paths. The fictional backup and release notes live in [examples](examples/knowledge/index.md). They do not ship in your vault.
+
+## What belongs where
+
+[The index](template/knowledge/index.md) maps each kind of information to a file. Personal background, rules, active topics and dated steps live in `brain/`. Knowledge notes have one parent. Save decisions in `knowledge/decisions/`, unresolved problems in `knowledge/problems.md` and project-specific guidance next to the project. Keep `knowledge/private/` for the person alone. Raw sources and faithful text copies stay separate from finished work.
+
+The release manages its code, guide, base rules, eight [rule branches](brainery/rules/), lean helper and skill. Your files stay yours. Personal rules win over defaults except B1. A line containing just `Off: B4` disables B4. Project hooks are pinned to their own vault. For search and undo from a separate code folder you can set `BRAINERY_ROOT` to an absolute vault path.
+
+## Old material and maintenance
+
+Old material is off by default. Before import, remember that anything shown to the agent goes to its AI provider. Masking catches common secrets but can miss others. Use `python -m brainery.setup import review --source claude` for a local interactive review. For a ChatGPT ZIP or notes folder use `--source chatgpt --path FILE` or `--source notes --path FOLDER`. Explicit selection is required. The default `import extract --cap 30000` budget estimates one token per three characters. The preview stays in memory. Confirmed items go to a dated, unverified note.
+
+Ask “Update my brain” or “Remove Brainery”. Both have a preview. Updates leave a `.new` copy beside edited managed files. Removal moves unchanged managed files to `.brainery-removed/` and leaves personal notes in place. See [the command guide](brainery/guide.md) for manual use, retention and consent.
 
 ## Keep context small
 
-- Put stable background in `brain/Core.md` and general instructions in `brain/Rules.md`. Separate startup hooks supply both at the vault root. A subproject gets only the core at startup.
-- Add a Markdown branch under `brain/Rules/` or an area under `brain/Threads/`. Put comma-separated headers in the first 12 lines, as in [the release branch](template/brain/Rules/Release.md).
+- Put stable background in `brain/Core.md` and general instructions in `brain/Rules.md`. Separate startup hooks supply both and [the base rules](brainery/rules-base.md) at the vault root. A subproject gets only the core at startup.
+- Add a Markdown branch under `brain/Rules/` or an area under `brain/Threads/`. Put comma-separated headers in the first 12 lines, as in [the release branch](examples/brain/Rules/Release.md).
 - One `Trigger:` word gives a hint. Two distinct matching words, a phrase, a `Strong:` term or a whole-message `Exact:` match load the branch. `Exclude:` filters misleading prefixes. Terms of three characters or fewer match whole words. A nested branch also loads its parent first.
 - Matching branches normally load once per chat. Later matches point to the file. The router caps context at 9,500 characters and retries overflow once on the next prompt if it has no strong topic.
 - Start an active topic with `- **Topic**` in its area file. The startup hook refreshes the marked section of `brain/Threads.md`. Run `python -m brainery.hooks.threads` to inspect it or add `--write` to update it.
@@ -50,10 +76,10 @@ Search uses the original words and any translations from `brainery/dictionary.*-
 
 ## Record and undo a change
 
-Only changes recorded through `Batch` have a history. Try this inside the starter vault. It moves a sample note and prints the batch ID.
+Only changes recorded through `Batch` have a history. Try this inside the starter vault. It moves the search check temporarily and prints the batch ID.
 
 ```sh
-python -c "from brainery.undo import Batch; b = Batch('draft'); b.move('knowledge/release.md', 'knowledge/draft.md'); print(b.id)"
+python -c "from brainery.undo import Batch; b = Batch('draft'); b.move('knowledge/setup-check.md', 'knowledge/draft.md'); print(b.id)"
 python -m brainery.undo list
 ```
 
@@ -71,7 +97,7 @@ Undo runs backwards. It saves displaced edits and newly created files under `.br
 
 ## What was measured
 
-These results came from the original private vault. The public starter uses different notes and a smaller dictionary. Its test suite checks behavior and does not reproduce these measurements.
+These are results from the owner's own vault. The public starter uses different notes and a smaller dictionary. Its test suite checks behavior and does not reproduce these measurements.
 
 | Check | Observation in the original vault |
 | --- | --- |
@@ -81,6 +107,7 @@ These results came from the original private vault. The public starter uses diff
 | Search with agents | 20 questions, 10 for Claude Opus 5.6 and 10 for Claude Sonnet 5.6. All 20 answers were right. |
 | Five questions, one run each | With search, 2-5 lookups and about 30 s. Without it, 10-20 lookups and 44-105 s. These timings are rough. |
 | Rule text in a chat | Total rule text fell from about 45,000 to 27,800 tokens. Only the matching branch is loaded. |
+| Lean helper at startup | About 19,000 tokens for the lean helper compared with 60,000 for the general helper. |
 
 ## Limits and privacy
 
@@ -94,8 +121,12 @@ Run `python -m unittest` from the repository root to check the port in disposabl
 
 ## License
 
-The owner has not chosen a license yet.
+[MIT](LICENSE). Copyright (c) 2026 erityran.
+
+## Thanks
+
+Thanks to [avenoxbeyin](https://github.com/avenoxai/avenoxbeyin) for startup context from a companion folder and [brainwarden](https://github.com/nikolajhellhoeflinger/brainwarden) for the import principle “nothing is read without a yes, nothing written without a second yes.”
 
 ## Türkçe özet
 
-Brainery, kodlama ajanlarının kararları ve notları Markdown dosyalarında tutmasına yardımcı olur. Türkçe bir soruyla İngilizce notları arayabilir, Claude Code ile yalnızca ilgili kuralları yükleyebilir ve kayda aldığınız toplu değişiklikleri geri alabilirsiniz. Başlamak için yukarıdaki komutlarla örnek kasayı oluşturun. `.brainery/` klasörünü paylaşmayın.
+Brainery, kodlama ajanlarının kararları ve notları Markdown dosyalarında tutmasına yardımcı olur. Türkçe bir soruyla İngilizce notları arayabilir, Claude Code ile yalnızca ilgili kural dosyalarını yükleyebilir ve kayda aldığınız toplu değişiklikleri geri alabilirsiniz. Başlamak için Claude Code içinde yukarıdaki kurulum cümlesini kullanın. `.brainery/` klasörünü paylaşmayın.

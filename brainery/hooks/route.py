@@ -20,11 +20,11 @@ class Branch:
 
 def branches():
     result = {}
-    for area in ("Rules", "Threads"):
-        folder = inside("brain/" + area)
+    for area in ("brainery/rules", "brain/Rules", "brain/Threads"):
+        folder = inside(area)
         for path in sorted(folder.rglob("*.md")):
             rel = path.relative_to(folder)
-            if any(d.lower() in ("detail", "details") or d.startswith(".") for d in rel.parts):
+            if any(d.lower() in ("detail", "details", "private") or d.startswith(".") for d in rel.parts):
                 continue
             if path.is_symlink():
                 continue

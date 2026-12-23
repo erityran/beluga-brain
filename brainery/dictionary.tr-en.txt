@@ -15,7 +15,7 @@ arama bul : search find
 bilgi : knowledge
 bağlantı : link connection
 bağlam : context
-kural kurallar : rule rules
+kural : rule rules
 karar : decision
 sebep neden : reason cause
 izin : permission

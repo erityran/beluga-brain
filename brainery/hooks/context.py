@@ -1,5 +1,7 @@
 """Keep session context short in subprojects. Never send vault text elsewhere."""
 
+import json
+
 from brainery import inside, root
 from brainery.hooks import LIMIT, location
 
@@ -19,6 +21,10 @@ def context(data):
         return
     text = document("Core.md")
     if cwd == root():
+        proof = inside(".brainery/check.json")
+        if proof.is_file():
+            word = json.loads(proof.read_bytes())["word"]
+            text = f"Check word: {word}\n" + text
         from brainery.hooks.threads import maintain
         try:
             warnings = maintain(write=True)

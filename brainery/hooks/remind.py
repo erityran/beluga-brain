@@ -15,4 +15,4 @@ def remind(data):
     with session(data, "writing") as status:
         if not status.get("shown"):
             status["shown"] = True
-            return "Use short, plain English for agent notes. Preserve paths, trigger headers and links."
+            return "Use the chosen note language (plain English by default). Preserve paths, trigger headers and links."
