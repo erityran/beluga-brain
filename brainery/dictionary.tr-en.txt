@@ -1,0 +1,49 @@
+# Turkish alternatives on the left, English search terms on the right.
+yedek yedekleme : backup snapshot
+geri kurtarma kurtar : recovery restore undo
+sakla saklama : retention keep
+günlük kayıt : daily log record
+hafta haftalık : week weekly
+zaman saat : time schedule
+gece : night nightly
+dosya : file
+klasör dizin : folder directory
+depo : repository storage
+arşiv : archive
+not notlar : note notes
+arama bul : search find
+bilgi : knowledge
+bağlantı : link connection
+bağlam : context
+kural kurallar : rule rules
+karar : decision
+sebep neden : reason cause
+izin : permission
+onay : approval
+sürüm yayın : release version
+dağıtım : deployment rollout
+kontrol doğrula : check verify
+sınama deneme : test trial
+hata sorun : error bug failure
+düzelt : fix repair
+taşı : move
+birleştir : merge
+sil silme : delete removal
+değişiklik : change edit
+kurulum : install setup
+ayar ayarlar : settings configuration
+komut : command
+sunucu : server
+istemci : client
+güvenlik : security
+anahtar : key
+şifre parola : password
+veritabanı : database
+geçiş : migration
+belge : document
+özet : summary
+şablon : template
+örnek : example
+yazıcı : printer
+kağıt : paper
+sınır : limit

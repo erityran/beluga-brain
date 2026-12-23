@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.venv/
+.brainery/
+.vault-test-*/
+vault/
+.claude/settings.local.json
+.DS_Store
+Thumbs.db

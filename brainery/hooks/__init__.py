@@ -1,0 +1,75 @@
+"""Shared Claude Code hook input, output, and per-chat state."""
+
+import hashlib
+import json
+import os
+import sys
+from contextlib import contextmanager
+from pathlib import Path
+from uuid import uuid4
+
+from brainery import inside, root, state
+
+LIMIT = 9500
+
+
+def location(data):
+    cwd = data.get("cwd", str(root()))
+    if not isinstance(cwd, str) or not cwd:
+        return None
+    return inside(cwd).resolve()
+
+
+def tool_file(data):
+    args = data.get("tool_input")
+    if not isinstance(args, dict):
+        return None
+    name = args.get("file_path")
+    if not isinstance(name, str) or not name or not location(data):
+        return None
+    return inside(location(data) / name).relative_to(root())
+
+
+@contextmanager
+def session(data, kind):
+    # Never use an untrusted chat or agent identifier as a filename.
+    key = data.get("session_id")
+    if not isinstance(key, str) or not key:
+        yield {}
+        return
+    digest = hashlib.sha256(key.encode("utf-8", "replace")).hexdigest()
+    folder = inside(state() / "hooks")
+    path = inside(folder / f"{kind}-{digest}.json")
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        value = {}
+    value = value if isinstance(value, dict) else {}
+    yield value
+    try:
+        folder.mkdir(exist_ok=True, parents=True)
+        temporary = folder / (uuid4().hex + ".tmp")
+        temporary.write_text(json.dumps(value), encoding="utf-8")
+        os.replace(temporary, path)
+    except OSError:
+        pass  # Missing state may repeat a reminder. It must not block a prompt.
+
+
+def handle(raw, event, callback):
+    try:
+        data = json.loads(raw.decode("utf-8-sig", "replace"))
+        if not isinstance(data, dict) or data.get("hook_event_name", event) != event:
+            return None
+        text = callback(data)
+        if text:
+            return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text[:LIMIT]}}
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError):
+        # Bad JSON, stale files, broken links and invalid paths must leave chat usable.
+        return None
+
+
+def run(event, callback):
+    output = handle(sys.stdin.buffer.read(), event, callback)
+    if output:
+        # Pipe encodings on Windows can corrupt non-ASCII paths.
+        sys.stdout.buffer.write(json.dumps(output, ensure_ascii=False).encode("utf-8", "replace"))
