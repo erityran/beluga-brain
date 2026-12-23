@@ -19,6 +19,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from brainery import inside, root, state
+from brainery.privacy import mask
 
 
 def native(path):
@@ -150,6 +151,15 @@ class Batch:
         with locked():
             _append(dict(batch=self.id, op="start", description=description))
 
+    @classmethod
+    def resume(cls, batch):
+        if not storage(batch).is_dir() or not any(
+                row["batch"] == batch and row["op"] == "start" for row in records()):
+            raise ValueError("Unknown or expired batch")
+        obj = cls.__new__(cls)
+        obj.id = batch
+        return obj
+
     def _step(self, op, **fields):
         with locked():
             _append(dict(batch=self.id, op=op, step=uuid4().hex, **fields))
@@ -208,9 +218,11 @@ class Batch:
             if not src.is_file() or not dest.is_file():
                 raise FileExistsError(new)
             backup = snapshot(self.id, dest)
+        created = [p.relative_to(native(root())).as_posix() for p in dest.parents
+                   if p != native(root()) and native(root()) in p.parents and not p.exists()]
         dest.parent.mkdir(parents=True, exist_ok=True)
         os.replace(src, dest)
-        self._step("move", path=old, target=new, backup=backup)
+        self._step("move", path=old, target=new, backup=backup, created=created)
 
 
 def restore(batch, backup, path):
@@ -270,6 +282,13 @@ def reverse(row):
             except (OSError, ValueError):
                 os.replace(path, dest)
                 raise
+        for folder in row.get("created", []):
+            try:
+                directory = item(folder)
+                if directory in dest.parents:
+                    directory.rmdir()
+            except OSError:
+                pass
     else:
         raise ValueError("Unknown operation")
 
@@ -298,13 +317,19 @@ def undo(batch, dry_run=False):
                     later[name] = change["batch"]
                 elif name in later:
                     warnings[index] = later[name]
+        created_dirs = []
+        if any(r["path"] == ".brainery/manifest.json" and r["op"] == "new" for _, r in steps):
+            try:
+                created_dirs = json.loads(inside(".brainery/manifest.json").read_bytes()).get("dirs", [])
+            except (OSError, ValueError):
+                pass
         blocked = set()
         for index, row in reversed(steps):
             try:
                 paths = {row["path"]}
                 if "target" in row:
                     paths.add(row["target"])
-                print(row["op"], row["path"], row.get("target", ""))
+                print(row["op"], mask(row["path"]), mask(row.get("target", "")))
                 if index in warnings:
                     print("Warning: later changes in", warnings[index])
                 if dry_run:
@@ -314,30 +339,106 @@ def undo(batch, dry_run=False):
                     raise ValueError("Depends on a skipped step")
                 recovery = reverse(row)
             except (OSError, ValueError, KeyError, TypeError) as error:
-                print("Skipped:", error)
+                print("Skipped:", mask(str(error)))
                 # Keep going on unrelated files, but never overwrite a conflict.
                 blocked.update(Path(row[k]) for k in ("path", "target") if isinstance(row.get(k), str))
                 continue
             _append(dict(batch=batch, op="reversed", step=row["step"], recovery=recovery))
+        if not dry_run and created_dirs:
+            for name in sorted(created_dirs, key=lambda n: n.count("/"), reverse=True):
+                if name == "knowledge/private" or any(r["path"].startswith(name + "/") for _, r in steps):
+                    try:
+                        inside(name).rmdir()
+                    except (ValueError, OSError):
+                        pass
+        if not dry_run and any(r["path"].startswith("brain/Threads/") for _, r in steps):
+            try:
+                from brainery.hooks.threads import maintain
+                if inside("brain/Threads.md").is_file():
+                    maintain(write=True)
+            except (ImportError, OSError, ValueError):
+                print("NOTE Refresh the topic index when the engine is available.")
         return 2 if blocked else 0
+
+
+def expire():
+    """Expire automatic snapshots by batch time, never by the source file's mtime."""
+    cutoff = time.time() - 14 * 86400
+    folder = inside(".brainery/undo")
+    for path in folder.glob("*-answer-*"):
+        if (re.fullmatch(r"\d{8}-\d{6}-answer-[a-f0-9]{32}", path.name)
+                and not path.is_symlink() and path.is_dir() and path.stat().st_mtime < cutoff):
+            for copy in path.glob("*.bak"):
+                copy.unlink()
+            try:
+                path.rmdir()
+            except OSError:
+                pass
+
+
+def last(dry_run=False):
+    log = records()
+    done = {r["step"] for r in log if r["op"] == "reversed"}
+    for row in reversed(log):
+        batch = row["batch"]
+        if ("-answer-" in batch and row["op"] in ("edit", "new", "move", "prepend")
+                and row["step"] not in done and storage(batch).is_dir()):
+            return undo(batch, dry_run)
+    print("No recent answer to undo.")
+    return 1
+
+
+def before_tool(data):
+    from brainery.hooks import session, tool_file
+    if data.get("tool_name") not in ("Write", "Edit"):
+        return
+    path = tool_file(data)
+    if not path or not path.parts or path.parts[0].lower() in (".git", ".brainery", ".brainery-removed"):
+        return
+    target = item(path)
+    if not target.is_file() and (target.exists() or data["tool_name"] != "Write"):
+        return
+    with session(data, "answer") as status:
+        batch = None
+        if status.get("id"):
+            try:
+                batch = Batch.resume(status["id"])
+            except ValueError:
+                pass
+        if batch is None:
+            batch = Batch("answer")
+            status["id"] = batch.id
+        if target.is_file():
+            batch.edit(path)
+        else:
+            batch._step("new", path=relative(path))
+        return batch.id
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root")
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("list")
+    commands.add_parser("last").add_argument("--dry-run", action="store_true")
     commands.add_parser("show").add_argument("batch")
     action = commands.add_parser("undo")
     action.add_argument("batch")
     action.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+    if args.root:
+        os.environ["BRAINERY_ROOT"] = args.root
+    if args.command == "last":
+        return last(args.dry_run)
     if args.command == "undo":
         return undo(args.batch, args.dry_run)
     log = records()
     if args.command == "show":
         for row in log:
             if row["batch"] == args.batch:
-                print(json.dumps(row, ensure_ascii=False))
+                public = {key: mask(value) if key in ("path", "target", "description", "line") and
+                          isinstance(value, str) else value for key, value in row.items()}
+                print(json.dumps(public, ensure_ascii=False))
     else:
         remaining = {}
         for row in log:
@@ -346,6 +447,8 @@ def main():
             if row["op"] != "start":
                 remaining[name] += -1 if row["op"] == "reversed" else 1
         for name, count in remaining.items():
+            if "-answer-" in name and not storage(name).exists():
+                continue
             print(name, count, "pending")
 
 

@@ -1,5 +1,5 @@
 # Core
 
-Language: The one you are writing in
+Language: English
 Name: No name needed
 Answers: Short, in plain words

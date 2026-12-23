@@ -1,16 +1,19 @@
 """Run the startup, navigation and rule checks from the vault root."""
 
+import os
 import re
 import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from brainery import ask, inside, root
+from brainery import ask, imports, inside, root
+from brainery.privacy import mask, sensitive
 from brainery.hooks import LIMIT
 from brainery.hooks.base import base
 from brainery.hooks.route import branches, matches
-from brainery.setup import AREAS, LOCAL, MANAGED, MANIFEST, SHARED, read_json, settings
+from brainery.setup import digest, LOCAL, MANAGED, MANIFEST, SHARED, read_json, settings
 from brainery.triggers import CASES
 
 
@@ -39,49 +42,84 @@ def doctor():
     if not inside(".brainery/check.json").is_file():
         errors.append("Run setup again to reset the check word")
     for name in ("Core.md", "Rules.md"):
-        text = inside("brain/" + name).read_text(encoding="utf-8-sig")
+        try:
+            text = inside("brain/" + name).read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeError):
+            note("Skipped unreadable file brain/" + name)
+            continue
         if not text.strip() or len(text) + len(name) + 64 > LIMIT:
-            errors.append(f"Keep brain/{name} nonempty and under {LIMIT - 80} characters")
+            detail = f"Keep brain/{name} nonempty and under {LIMIT - 80} characters"
+            if problem("brain/" + name, detail):
+                errors.append(detail)
     defaults = base({})
     if not defaults or "B1." not in defaults or len(defaults) > LIMIT:
         errors.append("Restore the short base rules including B1")
-    if not any(path == "knowledge/setup-check.md" for path, _, _ in ask.search("quartzpinewheel")):
+    if owned("knowledge/setup-check.md") and not any(
+            path == "knowledge/setup-check.md" for path, _, _ in ask.search("quartzpinewheel")):
         errors.append("Restore knowledge/setup-check.md and refresh search")
     for name in MANAGED:
         if not inside(name).is_file():
             errors.append(f"Restore {name} with update")
             break
-    return not errors, ". ".join(errors) or f"Startup, Core, own and base rules, size and search verified in {root()}"
+    return not errors, ". ".join(errors) or "Startup, rules and search checked"
 
 
 LINK = re.compile(r"\[[^]\n]*\]\(([^)\n]+)\)")
 PARENT = re.compile(r"^\s*>?\s*Parent:\s*\[[^]]+\]\(([^)]+)\)", re.I | re.M)
 
 
+def owned(name):
+    record = read_json(inside(MANIFEST))
+    return name in record.get("starters", {}) or name in record.get("files", {})
+
+
+def note(detail):
+    print("NOTE", mask(detail))
+
+
+def problem(name, detail):
+    if owned(name):
+        return True
+    note(detail)
+    return False
+
+
 def documents():
     for name, _ in ask.notes():
-        if name.split("/")[0] in {"knowledge", "brain", "projects", "sources", "archive", "AGENTS.md", "CLAUDE.md"}:
+        if name.startswith("brainery/"):
+            continue
+        try:
             text = inside(name).read_text(encoding="utf-8-sig")
-            yield name, re.sub(r"(?ms)^\x60{3}.*?^\x60{3}|\x60[^\x60\n]*\x60", "", text)
+        except (OSError, UnicodeError, ValueError):
+            note("Skipped unreadable file " + name)
+            continue
+        yield name, re.sub(r"(?ms)^`{3}.*?^`{3}|`[^`\n]*`", "", text)
 
 
 def destination(name, raw):
+    raw = re.sub(r"""\s+(?:"[^"]*"|'[^']*')\s*$""", "", raw.strip())
     url = urlsplit(raw.strip("<>"))
     if url.scheme or url.netloc or not url.path:
         return None
     path = Path(name).parent / unquote(url.path)
     if "private" in (x.lower() for x in path.parts):
-        raise ValueError("Private links are unsupported")
+        raise ValueError("Private link")
     return inside(path)
 
 
 def links():
     for name, text in documents():
         for link in LINK.findall(text):
-            path = destination(name, link)
-            if path is not None and not path.exists():
-                return False, f"Repair {link} in {name}"
-    return True, "Local Markdown targets exist"
+            try:
+                path = destination(name, link)
+                missing = path is not None and not path.exists()
+            except (OSError, ValueError, RuntimeError):
+                missing = True
+            if missing:
+                detail = f"Check a local link in {name}"
+                if problem(name, detail):
+                    return False, detail
+    return True, "Starter links checked"
 
 
 def parents():
@@ -90,60 +128,127 @@ def parents():
         if not name.startswith("knowledge/") or name == "knowledge/index.md":
             continue
         found = PARENT.findall(text)
-        if len(found) != 1 or not PARENT.search("\n".join(text.splitlines()[:15])):
-            return False, f"Give {name} one Parent link near the title"
-        path = destination(name, found[0])
-        if path is None or not path.is_file():
-            return False, f"Fix the parent in {name}"
-        graph[name] = path.relative_to(root()).as_posix()
+        try:
+            path = destination(name, found[0]) if len(found) == 1 else None
+            if path is None or not path.is_file() or not PARENT.search("\n".join(text.splitlines()[:15])):
+                raise ValueError
+            graph[name] = path.relative_to(root()).as_posix()
+        except (OSError, ValueError, RuntimeError):
+            detail = f"No single working Parent link near the title of {name}"
+            if problem(name, detail):
+                return False, detail
     for name in graph:
         seen = set()
         current = name
         while current != "knowledge/index.md":
             if current in seen or current not in graph:
-                return False, f"Reconnect {name} to knowledge/index.md without cycles"
+                detail = f"No path from {name} to knowledge/index.md"
+                if problem(name, detail):
+                    return False, detail
+                break
             seen.add(current)
             current = graph[current]
-    return True, f"{len(graph)} notes have one path to the index"
+    return True, "Starter parents checked"
 
 
 def sizes():
     for name, branch in branches().items():
-        if name.startswith("brainery/rules/") and not 5 <= len(branch.text.splitlines()) <= 12:
-            return False, f"Keep {name} at 5–12 lines"
-        if "/Rules/" in name or "/rules/" in name:
-            if len(branch.text) + len(name) + 5 > LIMIT - 1000:
-                return False, f"Split {name} into smaller branches"
-    return True, "Rule branches fit the routing budget"
+        if ((name.startswith("brainery/rules/") and not 5 <= len(branch.text.splitlines()) <= 12)
+                or ("/rules/" in name.lower() and len(branch.text) + len(name) + 5 > LIMIT - 1000)):
+            detail = f"Check the size of {name}"
+            if problem(name, detail):
+                return False, detail
+    return True, "Rule branches checked"
 
 
 def triggers():
     catalog = branches()
-    cases = CASES.copy()
-    for area in AREAS.values():
-        if area != "general" and f"brain/Threads/{area}.md" in catalog:
-            phrase = "personal projects" if area == "personal-projects" else area + " topics"
-            cases[area] = ([phrase, "show " + phrase, "review " + phrase], ["advice", "topics", "list"])
-    for key, (yes, no) in cases.items():
-        if key == "general" and "brain/Threads/general.md" not in catalog:
+    for key, (yes, no) in CASES.items():
+        if key in ("general", "backlog"):
             continue
-        folder = "brain/Threads" if key == "backlog" or key in AREAS.values() else "brainery/rules"
-        name = f"{folder}/{key}.md"
+        name = f"brainery/rules/{key}.md"
         for prompt in yes + no:
             if bool(matches(prompt, catalog).get(name)) != (prompt in yes):
-                return False, f"Check {name} for '{prompt}'"
-    return True, "Positive and negative trigger examples pass"
+                detail = f"Check {name} for '{prompt}'"
+                if problem(name, detail):
+                    return False, detail
+                break
+    return True, "Shipped rule examples checked"
 
 
+def git_files():
+    """Include staged blobs even when the working copy has already been cleaned."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(root()), *args], check=True,
+                              capture_output=True, timeout=15).stdout
+    try:
+        top = Path(os.fsdecode(git("rev-parse", "--show-toplevel").strip())).resolve()
+        if top != root() and top not in root().parents:
+            return
+        for raw in git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ".").split(b"\0"):
+            if raw:
+                yield os.fsdecode(raw), None
+        for raw in git("diff", "--cached", "--name-only", "--relative", "--diff-filter=ACMR", "-z", "--", ".").split(b"\0"):
+            if raw:
+                name = os.fsdecode(raw)
+                yield name, git("show", ":./" + name)
+    except (OSError, subprocess.SubprocessError):
+        if inside(".git").exists():
+            note("Could not read the Git file list. Check it before publishing.")
+
+
+def secrets():
+    shipped = read_json(inside(MANIFEST)).get("files", {})
+    flagged = set()
+    paths = {}
+    for folder, dirs, files in os.walk(root(), followlinks=False):
+        dirs[:] = [d for d in dirs if d.lower() not in ask.SKIP | {".git", ".brainery", ".brainery-removed"}
+                   and not imports.linked(Path(folder) / d)]
+        for file in files:
+            p = Path(folder) / file
+            name = p.relative_to(root()).as_posix()
+            if file.lower().startswith(".env") or name.startswith(("brain/", "knowledge/")) or file.lower().endswith(".md"):
+                paths[name] = None
+    staged = []
+    for name, data in git_files():
+        if data is None:
+            paths[name] = None
+        else:
+            staged.append((name, data))
+    for name, data in [*paths.items(), *staged]:
+        if Path(name).name.lower().startswith(".env"):
+            flagged.add(name)
+            continue
+        if "private" in (p.lower() for p in Path(name).parts):
+            note("Private path in Git. Keep it local. " + name)
+            continue
+        try:
+            if data is None:
+                p = inside(name)
+                if not p.is_file() or p.is_symlink():
+                    continue
+                data = p.read_bytes()
+            # The installed detector and parser contain their own example patterns.
+            # Scan local edits and staged differences, never exempt a whole directory.
+            if name.endswith((".py", ".txt")) and name in MANAGED and shipped.get(name) == digest(data):
+                continue
+            if b"\0" in data[:4096]:
+                continue
+            if sensitive(data.decode("utf-8-sig")):
+                flagged.add(name)
+        except (OSError, ValueError, UnicodeError):
+            note("Skipped unreadable file " + name)
+    failures = [name for name in sorted(flagged) if problem(name, "Possible secret or .env file in " + name)]
+    return not failures, ("Review " + ", ".join(failures)) if failures else "Local and publishable files checked"
 def main():
     failed = False
     for label, test in (("doctor", doctor), ("links", links), ("parents", parents),
-                        ("rule sizes", sizes), ("triggers", triggers)):
+                        ("rule sizes", sizes), ("triggers", triggers), ("secrets", secrets)):
         try:
             ok, detail = test()
         except (OSError, ValueError, TypeError, KeyError, RuntimeError, sqlite3.Error) as error:
             ok, detail = False, f"Check the affected file or restore it with setup. {error}"
-        print(label, "OK" if ok else "FAIL", " ".join(detail.splitlines()))
+        print(label, "OK" if ok else "FAIL", mask(" ".join(detail.splitlines())))
         failed |= not ok
     return int(failed)
 

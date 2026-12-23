@@ -14,10 +14,11 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from brainery.privacy import mask
 from brainery import inside, root, state
 
 
-INDEX_VERSION = 2  # Raise it when terms() changes, so old indexes are rebuilt.
+INDEX_VERSION = 3  # Raise it when terms() changes, so old indexes are rebuilt.
 
 
 def whole(word):
@@ -34,6 +35,19 @@ def terms(text):
             yield match[1][:5]
             yield match[2]
         yield word if word.isdecimal() else word[:5]
+        if word.isalpha():
+            # Turkish softens a final consonant before a vowel suffix.
+            for i in range(3, min(len(word) - 1, 5)):
+                if word[i] in "gbd" and word[i+1] in "aeiou":
+                    yield word[:i] + {"g": "k", "b": "p", "d": "t"}[word[i]]
+            for suffix in ("ing", "ed", "es", "s"):
+                if word.endswith(suffix) and len(word) >= len(suffix) + 3:
+                    stem = word[:-len(suffix)]
+                    yield stem[:5]
+                    if suffix != "s":
+                        yield (stem + "e")[:5]
+                        if stem[-2] == stem[-1]:
+                            yield stem[:-1][:5]
         if whole(word):
             yield word  # "humanizer" as "human" alone was lost among 200 notes.
 
@@ -97,8 +111,8 @@ def blocks(text):
 
 def read_note(name):
     try:
-        with inside(name).open(encoding="utf-8-sig", errors="replace") as stream:
-            return stream.read(400_000)
+        with inside(name).open(encoding="utf-8-sig") as stream:
+            return mask(stream.read(400_000))
     except (OSError, ValueError, RuntimeError):
         return None
 
@@ -129,11 +143,15 @@ def refresh(db):
         with ThreadPoolExecutor(max_workers=8) as pool:
             for path, text in zip(changed, pool.map(read_note, changed)):
                 if text is None:
+                    print("NOTE Skipped unreadable file", mask(path), file=sys.stderr)
+                    # Do not retry the same undecodable bytes on every query.
+                    db.execute("INSERT INTO notes VALUES (?,?,?)", (path, *current[path]))
                     continue
                 title = re.search(r"^# +(.+)$", text[:3000], re.M)
                 name = " ".join(terms(path[:-3]))
                 for heading, body in blocks(text):
-                    label = (title[1] if title else "") + " " + heading
+                    aliases = " ".join(re.findall(r"(?im)^Aliases:\s*(.+)$", body))
+                    label = aliases + " " + (title[1] if title else "") + " " + heading
                     db.execute("INSERT INTO passages VALUES (?,?,?,?)",
                                (path, name, " ".join(terms(label)), " ".join(terms(body))))
                 db.execute("INSERT INTO notes VALUES (?,?,?)", (path, *current[path]))
@@ -146,7 +164,7 @@ def rank(db, *groups):
         if not words:
             continue
         # Only quoted tokens reach MATCH. Pasted query syntax is plain text.
-        query = " OR ".join(f'"{word}"' for word in words)
+        query = " OR ".join(f'"{word}"' + ("*" if 2 <= len(word) < 5 and word.isalpha() else "") for word in words)
         rows = db.execute("""SELECT rowid, path, bm25(passages,0,3,2,1)
                              FROM passages WHERE passages MATCH ? ORDER BY 3 LIMIT 1500""", (query,))
         for row, path, weight in rows:
@@ -207,16 +225,16 @@ def connect():
 
 def main(args):
     if not args or args == ["--help"]:
-        print("Usage: python -m brainery.ask WORDS... | --refresh")
+        print(f'Usage: "{sys.executable}" -B -m brainery.ask WORDS... | --refresh')
     elif args == ["--refresh"]:
         with closing(connect()) as db:
             total, changed = refresh(db)
             print(f"{total} notes, {changed} read")
     else:
         found = search(" ".join(args), 10)
-        print("\n".join(f"### {p}:{n}\n{s}" for p, n, s in found[:6]) or "No match")
+        print("\n".join(f"### {mask(p)}:{n}\n{s}" for p, n, s in found[:6]) or "No match")
         if found[6:]:
-            print("Also: " + ", ".join(p for p, _, _ in found[6:]))
+            print("Also: " + ", ".join(mask(p) for p, _, _ in found[6:]))
 
 
 if __name__ == "__main__":

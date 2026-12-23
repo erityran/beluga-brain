@@ -1,3 +1,3 @@
 # Raw
 
-Keep sources as received until a faithful clean copy has been checked.
+Keep originals as received. After checking a faithful clean copy, ask before moving the original to archive/. Never delete it permanently.

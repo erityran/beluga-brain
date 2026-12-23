@@ -1,132 +1,83 @@
 # Brainery
 
-Coding agents can lose track of decisions between chats, and loading every note into each chat takes up context. Brainery keeps those decisions in Markdown, searches for the relevant passage, and gives Claude Code the rules that match the task. Other agents can follow `AGENTS.md` and use the same search and undo tools.
+Not a second brain. The whole one.
 
-```mermaid
-flowchart LR
-    C[Claude Code] --> H[Project hooks]
-    H --> S[Core and general rules]
-    H --> R[Matching rules and thread areas]
-    A[Agent reading AGENTS.md] --> R
-    C --> Q[ask]
-    A --> Q
-    Q --> F[(SQLite FTS5)]
-    N[Markdown notes] -->|refresh on query| F
-    D[Optional dictionary] --> Q
-    B[Batch] -->|change| N
-    B --> L[Ledger and file copies]
-    L -->|undo| N
+Every new chat with an AI can feel like meeting a stranger. You explain who you are, what you were doing and where you left off. Brainery was made to end that. It's a folder on your own computer where your agent keeps what it learns about you, your projects and your decisions. The next chat can pick up where you stopped.
+
+- Plain notes you can read and change.
+- Search that can find a line in a second, in your language too.
+- Undo for changes the agent records.
+- A few good habits that travel from chat to chat.
+
+## Start
+
+Paste this one sentence into Claude Code.
+
+> Get Brainery from https://github.com/erityran/brainery in a separate folder, or use my local copy, and follow its SETUP.md with me.
+
+You need **Claude Code on this computer** and **Python 3.9 or newer** for the engine. Use a local session in the desktop app or terminal. A cloud session or web chat can't see your local folder. Want to skip Python? Start with plain notes and add the engine later.
+
+The **check word** is a short phrase made just for this folder. It reaches the agent when the folder opens. Start a new chat there and ask “What do you know about me, and what is the check word?” The agent should tell you the phrase and run a check. That tells you whether the next chat picked up your notes and rules.
+
+## What happens on its own?
+
+Claude Code runs small local commands called hooks when it trusts the folder and allows them. They supply your background and rules, show up to five open topics and coming dates, and match English and Turkish phrases to more rules. They take a copy before Write or Edit changes a file.
+
+**The agent decides what to write.** It has instructions to save useful facts, ask before replacing a conflicting fact and add search words after a miss. It can forget or misunderstand. Say “remember that”, “don't remember that” or “what was I working on?” Open the files to see what it kept.
+
+Brainery sends nothing over the network. What the agent reads in a chat can go to the AI company that runs it. Keep sensitive material out. Anyone with access to this folder may see old copies too.
+
+## Set up from a local copy
+
+If the download is unavailable, use an unpacked release you trust. Keep it separate from your notes. Follow [the setup conversation](SETUP.md) or run the terminal interview. No extra Python packages are needed. The engine uses SQLite FTS5.
+
+From the release folder try `py -3 -B brainery/setup.py detect --target "../my notes"` on Windows or `python3 -B brainery/setup.py detect --target "../my notes"` on macOS and Linux. Replace the destination with your folder. Keep its full path at 150 characters or less.
+
+**PY means the full Python path printed by detect.** Replace PY with that quoted path in every example. In PowerShell put & before it. Setup records the tested path in the installed AGENTS.md and local hook settings.
+
+```text
+PY -B brainery/setup.py --target "../my notes"
 ```
 
-## Quick start
+Enter and ok accept the displayed default. Check the preview. Ask for List for details. For a read-only preview use `plan` before `--target`. Add `--light` for notes alone. Rerun normal setup to add the engine, or after moving the folder or changing Python. It keeps your notes. Ask the agent to apply skipped answers separately.
 
-Open **Claude Code** in the folder where you want to keep your notes. Paste this sentence.
+## Try it
 
-> Download the latest Brainery release from https://github.com/erityran/brainery into a temporary folder, then follow its SETUP.md to set up a brain in this folder.
+From the installed folder use the path in AGENTS.md.
 
-Review the changes and trust only a folder you recognize. Open a new chat there and ask “What do you know about me, and what is the check word?” Then say “Check my brain”. A web chat cannot run project hooks. Other local agents can read [AGENTS.md](template/AGENTS.md) manually.
-
-### Terminal setup
-
-Use Python 3.9 or newer with SQLite FTS5. From a separate release folder run one of these commands, replacing the destination with your own folder. No extra packages are needed.
-
-```sh
-# Windows
-py -3 brainery/setup.py --target "../my notes"
-# macOS or Linux
-python3 brainery/setup.py --target "../my notes"
+```text
+PY -B -m brainery.check
+PY -B -m brainery.ask quartzpinewheel
+PY -B -m brainery.undo list
+PY -B -m brainery.undo last --dry-run
+PY -B -m brainery.undo last
 ```
 
-Enter accepts each default. Review the preview before you approve. For a read-only check use `detect` or `plan` before `--target`. [SETUP.md](SETUP.md) has the questions and fixes. Setup validates both project settings files and adds [exec-form hooks](https://code.claude.com/docs/en/hooks) to `.claude/settings.local.json`. The hooks use the tested interpreter’s full path. No shell is needed. Start in the installed folder. If it moves or Python changes, rerun setup.
+Search refreshes on each question. Look for `knowledge/setup-check.md`. The check includes startup proof, links, parents, rules and possible secrets. It names unreadable files and skips them. Problems in your own notes get a NOTE. Review any .env or possible exposure before sharing. Filters can miss secrets and flag harmless numbers.
 
-In the installed folder, use your working Python command in place of `python` below.
+Say “undo the last answer” for the latest recorded Write or Edit batch. Shell changes need a batch of their own. Ask to preview before reversing later edits. Automatic copies expire after 14 days of age as you use Brainery. Manual batches keep their copies. Keep independent backups.
 
-```sh
-python -m brainery.check
-python -m brainery.ask quartzpinewheel
-python -m brainery.ask --refresh
-```
+## Find your way around
 
-Look for `knowledge/setup-check.md`. Search refreshes on every query and returns up to six excerpts with line numbers and four more paths. The fictional backup and release notes live in [examples](examples/knowledge/index.md). They do not ship in your vault.
+- [The index](template/knowledge/index.md) points to your notes. Existing folders get a short map. Decisions go in `knowledge/decisions/`. Steps with dates go in `brain/Journal.md`. Write dates as YYYY-MM-DD.
+- Your background and preferences live in `brain/Core.md` and `brain/Rules.md`. Personal rules win except for [B1](brainery/rules-base.md). Add a line such as `Off: B4` to turn off one of the other defaults.
+- [Add a rule](template/brain/Rules/README.md) using words you type. [The guide](brainery/guide.md) covers more languages, search, undo, privacy, updates and removal. [The ten tips](brainery/tips.md) arrive one at a time. Say “no more tips” to stop them.
+- The [examples](examples/knowledge/index.md) stay in the release. Other local agents can follow [AGENTS.md](template/AGENTS.md) by hand. Only an agent running the configured hooks gets automatic context and copies.
 
-## What belongs where
+## Old notes and chats
 
-[The index](template/knowledge/index.md) maps each kind of information to a file. Personal background, rules, active topics and dated steps live in `brain/`. Knowledge notes have one parent. Save decisions in `knowledge/decisions/`, unresolved problems in `knowledge/problems.md` and project-specific guidance next to the project. Keep `knowledge/private/` for the person alone. Raw sources and faithful text copies stay separate from finished work.
+Ask to import a notes folder, Claude Code terminal chats or a ChatGPT export. Counting stays local. Choose what the agent may see. Review five claims at a time. Enter saves none. Approved lines go in a dated note marked as unverified. Original files stay where they are.
 
-The release manages its code, guide, base rules, eight [rule branches](brainery/rules/), lean helper and skill. Your files stay yours. Personal rules win over defaults except B1. A line containing just `Off: B4` disables B4. Project hooks are pinned to their own vault. For search and undo from a separate code folder you can set `BRAINERY_ROOT` to an absolute vault path.
+## Update or remove
 
-## Old material and maintenance
+Say “update my brain” or “remove Brainery”. Check the preview. Updates refresh marked blocks and leave a .new suggestion when a release changes something you edited. Removal preserves your notes and edits. It leaves recovery data in `.brainery/` and `.brainery-removed/` and prints a restore command. Keep these folders private. They can contain a search index, old settings and copies of deleted text. Check exclusions before using Git.
 
-Old material is off by default. Before import, remember that anything shown to the agent goes to its AI provider. Masking catches common secrets but can miss others. Use `python -m brainery.setup import review --source claude` for a local interactive review. For a ChatGPT ZIP or notes folder use `--source chatgpt --path FILE` or `--source notes --path FOLDER`. Explicit selection is required. The default `import extract --cap 30000` budget estimates one token per three characters. The preview stays in memory. Confirmed items go to a dated, unverified note.
+## Tests and license
 
-Ask “Update my brain” or “Remove Brainery”. Both have a preview. Updates leave a `.new` copy beside edited managed files. Removal moves unchanged managed files to `.brainery-removed/` and leaves personal notes in place. See [the command guide](brainery/guide.md) for manual use, retention and consent.
-
-## Keep context small
-
-- Put stable background in `brain/Core.md` and general instructions in `brain/Rules.md`. Separate startup hooks supply both and [the base rules](brainery/rules-base.md) at the vault root. A subproject gets only the core at startup.
-- Add a Markdown branch under `brain/Rules/` or an area under `brain/Threads/`. Put comma-separated headers in the first 12 lines, as in [the release branch](examples/brain/Rules/Release.md).
-- One `Trigger:` word gives a hint. Two distinct matching words, a phrase, a `Strong:` term or a whole-message `Exact:` match load the branch. `Exclude:` filters misleading prefixes. Terms of three characters or fewer match whole words. A nested branch also loads its parent first.
-- Matching branches normally load once per chat. Later matches point to the file. The router caps context at 9,500 characters and retries overflow once on the next prompt if it has no strong topic.
-- Start an active topic with `- **Topic**` in its area file. The startup hook refreshes the marked section of `brain/Threads.md`. Run `python -m brainery.hooks.threads` to inspect it or add `--write` to update it.
-- Give knowledge notes a `Parent:` link near the top. The write hooks remind agents about style and missing links. They do not enforce edits.
-
-## Add a language
-
-Search uses the original words and any translations from `brainery/dictionary.*-en.txt`. To add Spanish, for example, create `brainery/dictionary.es-en.txt` with a line such as `respaldo copia : backup snapshot`. Each word on the left adds the words on the right. No dictionary is required. Search folds accents and compares the first five letters, so unrelated words can match. Words longer than six letters also count as a whole, which keeps rare names easy to find.
-
-## Record and undo a change
-
-Only changes recorded through `Batch` have a history. Try this inside the starter vault. It moves the search check temporarily and prints the batch ID.
-
-```sh
-python -c "from brainery.undo import Batch; b = Batch('draft'); b.move('knowledge/setup-check.md', 'knowledge/draft.md'); print(b.id)"
-python -m brainery.undo list
-```
-
-Replace `BATCH_ID` with the printed value. Review the steps, preview the reverse order, then restore the note.
-
-```sh
-python -m brainery.undo show BATCH_ID
-python -m brainery.undo undo BATCH_ID --dry-run
-python -m brainery.undo undo BATCH_ID
-```
-
-In scripts, call `b.edit(path)` **before** editing or deleting an existing file and `b.new(path)` **after** creating a file. The methods `b.move(source, target)` and `b.prepend(path, line)` perform the change themselves. Use `b.record_move(source, target)` only for an external move to a previously unused exact path.
-
-Undo runs backwards. It saves displaced edits and newly created files under `.brainery/undo/BATCH_ID/`. Match the `recovery` name in `show` to the original step. A dry run lists steps and warnings without predicting all filesystem conflicts. Exit code 1 means no pending work, and 2 means some steps were skipped. Resolve the conflict and rerun the same command to retry pending steps.
-
-## What was measured
-
-These are results from the owner's own vault. The public starter uses different notes and a smaller dictionary. Its test suite checks behavior and does not reproduce these measurements.
-
-| Check | Observation in the original vault |
-| --- | --- |
-| Undo attack cases | 6 failed out of 28 on the first version. After the fix, 33 of 33 were clean. |
-| Ledger under 12 parallel jobs | About 10 % of log lines were lost before the fix and 0 after. |
-| Search on 44 hard questions | Another model saw the notes but had to avoid their words. The right note appeared in the top six for 19 questions before the dictionary and 30 after. |
-| Search with agents | 20 questions, 10 for Claude Opus 5.6 and 10 for Claude Sonnet 5.6. All 20 answers were right. |
-| Five questions, one run each | With search, 2-5 lookups and about 30 s. Without it, 10-20 lookups and 44-105 s. These timings are rough. |
-| Rule text in a chat | Total rule text fell from about 45,000 to 27,800 tokens. Only the matching branch is loaded. |
-| Lean helper at startup | About 19,000 tokens for the lean helper compared with 60,000 for the general helper. |
-
-## Limits and privacy
-
-- Search reads the first 400,000 characters of each UTF-8 Markdown file. It uses file size and modification time to detect edits. If both stay unchanged, remove `.brainery/search.db` while search is idle and run `--refresh`.
-- Dot-prefixed paths, linked folders and common generated folders are skipped, including `private`, `logs` and `backups`. These filters are no security boundary. Check the notes you expose to an agent.
-- Keep `.brainery/` private. It contains a local index, hook state, the ledger and file copies. Backups can contain deleted secrets. They persist until you remove them. Never discard the ledger or backups you still need.
-- Use a trusted local vault on one filesystem. The lock protects ledger writes. Concurrent edits to the same file and crashes between a change and its log entry can still lose work. Undo can replace later edits and leave empty directories. Keep independent backups.
-- Hooks depend on the agent running the configured commands. Search and undo work independently of Claude Code.
-
-Run `python -m unittest` from the repository root to check the port in disposable vaults.
-
-## License
-
-[MIT](LICENSE). Copyright (c) 2026 erityran.
-
-## Thanks
-
-Thanks to [avenoxbeyin](https://github.com/avenoxai/avenoxbeyin) for startup context from a companion folder and [brainwarden](https://github.com/nikolajhellhoeflinger/brainwarden) for the import principle “nothing is read without a yes, nothing written without a second yes.”
+Run `PY -B -m unittest` from the release root. Tests use disposable folders. [MIT](LICENSE), © 2026 erityran. Thanks to [avenoxbeyin](https://github.com/avenoxai/avenoxbeyin) for the startup idea and [brainwarden](https://github.com/nikolajhellhoeflinger/brainwarden) for asking before reading and again before saving.
 
 ## Türkçe özet
 
-Brainery, kodlama ajanlarının kararları ve notları Markdown dosyalarında tutmasına yardımcı olur. Türkçe bir soruyla İngilizce notları arayabilir, Claude Code ile yalnızca ilgili kural dosyalarını yükleyebilir ve kayda aldığınız toplu değişiklikleri geri alabilirsiniz. Başlamak için Claude Code içinde yukarıdaki kurulum cümlesini kullanın. `.brainery/` klasörünü paylaşmayın.
+**İkinci beynin değil, tamamı.**
+
+Brainery, Claude Code'un senin bilgisayarında tuttuğu bir not klasörü. Yeni bir sohbette “Nerede kalmıştık?” diye sorabilirsin. Notları kendin okuyup düzeltebilirsin. Arama ve otomatik geri alma için Python gerekir. Hangi bilgiyi yazacağına ajan karar verir. “Bunu hatırla” ya da “Bunu kaydetme” diyebilirsin. Başlamak için yukarıdaki cümleyi Claude Code'a yapıştır.

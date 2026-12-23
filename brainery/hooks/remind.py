@@ -6,6 +6,11 @@ from brainery.hooks import session, tool_file
 def remind(data):
     if data.get("tool_name") not in ("Edit", "Write"):
         return
+    from brainery.undo import before_tool
+    try:
+        before_tool(data)
+    except (OSError, ValueError):
+        return "Undo copy unavailable. Check the file before changing it."
     path = tool_file(data)
     if not path or path.suffix.lower() != ".md":
         return
@@ -15,4 +20,4 @@ def remind(data):
     with session(data, "writing") as status:
         if not status.get("shown"):
             status["shown"] = True
-            return "Use the chosen note language (plain English by default). Preserve paths, trigger headers and links."
+            return "Use the note language in brain/Core.md. Preserve paths, trigger headers and links."

@@ -29,7 +29,7 @@ def branches():
             if path.is_symlink():
                 continue
             try:
-                text = inside(path).read_text(encoding="utf-8-sig", errors="replace")
+                text = inside(path).read_text(encoding="utf-8-sig")
             except (ValueError, OSError):
                 continue
             tags = {"trigger": [], "strong": [], "exact": [], "exclude": []}
@@ -39,7 +39,7 @@ def branches():
                     title = line[2:].strip()
                 key, _, values = line.partition(":")
                 if key.lower() in tags:
-                    tags[key.lower()].extend(x.strip().casefold() for x in values.split(",") if x.strip())
+                    tags[key.lower()].extend(x.strip().replace("İ", "i").casefold() for x in values.split(",") if x.strip())
             result[path.relative_to(root()).as_posix()] = Branch(title, text, tags)
     return result
 
@@ -82,7 +82,7 @@ def chain(path, catalog):
 def matches(message, catalog):
     if not isinstance(message, str) or AUTO.search(message[:1500]):
         return {}
-    message = REMINDER.sub(" ", message).casefold()
+    message = REMINDER.sub(" ", message).replace("İ", "i").casefold()
     hits = []
     for path, branch in catalog.items():
         level = strength(message, branch)
@@ -104,6 +104,10 @@ def route(data):
     prompt = data.get("prompt")
     if not isinstance(prompt, str) or not prompt.strip() or AUTO.search(prompt[:1500]) or not location(data):
         return
+    from brainery.hooks.daily import prompt_tip
+    with session(data, "answer") as answer:
+        answer.clear()
+    tip = prompt_tip(prompt)
     catalog = branches()
     hits = matches(prompt, catalog)
     with session(data, "routing") as status:
@@ -115,8 +119,8 @@ def route(data):
                 if path in catalog and path not in loaded:
                     retry.add(path)
                     hits[path] = True
-        pending, parts = [], []
-        used = 0
+        pending, parts = [], [tip] if tip else []
+        used = len(tip or "")
         for path, full in hits.items():
             branch = catalog[path]
             if path in loaded:

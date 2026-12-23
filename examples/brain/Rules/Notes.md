@@ -1,6 +1,6 @@
 # Organizing notes
 Trigger: note, index, parent link
-Strong: reorganize, orphan
+Strong: reorganize, orphan, notları düzenle
 Exact: tidy up
 Exclude: notebook, noteworthy
 

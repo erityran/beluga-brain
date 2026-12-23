@@ -5,15 +5,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python brainery/hooks/run.py context"
+            "command": "PY -B brainery/hooks/run.py context"
           },
           {
             "type": "command",
-            "command": "python brainery/hooks/run.py rules"
+            "command": "PY -B brainery/hooks/run.py rules"
           },
           {
             "type": "command",
-            "command": "python brainery/hooks/run.py base"
+            "command": "PY -B brainery/hooks/run.py base"
           }
         ]
       }
@@ -23,7 +23,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python brainery/hooks/run.py route"
+            "command": "PY -B brainery/hooks/run.py route"
           }
         ]
       }
@@ -34,7 +34,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python brainery/hooks/run.py remind"
+            "command": "PY -B brainery/hooks/run.py remind"
           }
         ]
       }
@@ -45,7 +45,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python brainery/hooks/run.py parent"
+            "command": "PY -B brainery/hooks/run.py parent"
           }
         ]
       }

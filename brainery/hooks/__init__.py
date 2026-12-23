@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
+from brainery.privacy import mask
 from brainery import inside, root, state
 
 LIMIT = 9499
@@ -39,7 +40,7 @@ def session(data, kind):
     if not isinstance(key, str) or not key:
         yield {}
         return
-    digest = hashlib.sha256(key.encode("utf-8", "replace")).hexdigest()
+    digest = hashlib.sha256(key.encode("utf-8", "replace")).hexdigest()[:16]
     folder = inside(state() / "hooks")
     path = inside(folder / f"{kind}-{digest}.json")
     try:
@@ -50,9 +51,12 @@ def session(data, kind):
     yield value
     try:
         folder.mkdir(exist_ok=True, parents=True)
-        temporary = folder / (uuid4().hex + ".tmp")
-        temporary.write_text(json.dumps(value), encoding="utf-8")
-        os.replace(temporary, path)
+        temporary = folder / (uuid4().hex[:12] + ".tmp")
+        try:
+            temporary.write_text(json.dumps(value), encoding="utf-8")
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
     except OSError:
         pass  # Missing state may repeat a reminder. It must not block a prompt.
 
@@ -64,7 +68,7 @@ def handle(raw, event, callback):
             return None
         text = callback(data)
         if text:
-            return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text[:LIMIT]}}
+            return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": mask(text)[:LIMIT]}}
     except (OSError, ValueError, TypeError, KeyError, RuntimeError):
         # Bad JSON, stale files, broken links and invalid paths must leave chat usable.
         return None
@@ -77,7 +81,7 @@ def run(event, callback):
         if event == "SessionStart":
             try:
                 data = json.loads(raw.decode("utf-8-sig", "replace"))
-                if location(data) != root() or data.get("source", "startup") != "startup":
+                if location(data) != root() or data.get("source", "startup") not in ("startup", "clear", "resume"):
                     raise ValueError("Only a new root chat counts as setup proof")
                 generation = json.loads(inside(".brainery/manifest.json").read_bytes())["generation"]
                 marker = inside(state() / ("startup-" + callback.__name__ + ".json"))

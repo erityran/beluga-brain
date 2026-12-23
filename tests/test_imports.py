@@ -49,7 +49,7 @@ class History(Vault):
             result, omitted = imports.extract(groups, "all", cap)
             self.assertLessEqual(sum(len(row) + 1 for row in result), cap * 3)
             self.assertGreater(omitted, 0)
-        self.assertEqual(imports.CAP, 30000)
+        self.assertEqual(imports.CAP, 8000)
         with self.assertRaises(ValueError):
             imports.extract(groups, "1", 0)
 

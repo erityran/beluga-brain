@@ -1,5 +1,5 @@
 # Helpers
-Strong: subagent, delegate, lean helper
+Strong: subagent, delegate, lean helper, yardımcı ajan, alt ajan, görev ver, işi devret
 Trigger: assign, helper
 
 - Keep context and judgement in the main chat.

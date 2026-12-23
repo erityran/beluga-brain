@@ -42,7 +42,7 @@ class Setup(Vault):
         self.assertNotIn(json.loads((self.root / setup.CHECK).read_bytes())["word"], out)
 
     def test_all_changed(self):
-        answers = ["Français", "2", "🌱", "3", "3", "2", "2", "Draft", "2,3,4", "1"]
+        answers = ["Français", "2", "🌱", "3", "3", "2", "2", "Draft", "yes", "2,3,4", "1"]
         with patch("builtins.input", side_effect=answers), patch.object(setup, "material") as material:
             self.command()
         self.assertEqual([call.args[0] for call in material.call_args_list], ["claude", "chatgpt", "notes"])
@@ -94,6 +94,8 @@ class Setup(Vault):
         user = self.snapshot("brain", "knowledge")
         custom = self.put("brainery/guide.md", "mine")
         self.command("remove", "--yes")
+        user.pop("knowledge/.gitignore")
+        user["knowledge/index.md"] = b"index\r\n"
         self.assertEqual(user, self.snapshot("brain", "knowledge"))
         self.assertEqual(custom.read_bytes(), b"mine")
         self.assertEqual(agents.read_bytes(), b"\xef\xbb\xbfOriginal\r\n")
@@ -121,7 +123,7 @@ class Setup(Vault):
         with patch.object(setup, "source", incoming):
             self.command("update", "--yes")
         self.assertEqual(path.read_bytes(), b"edited")
-        self.assertEqual(path.with_suffix(".md.new").read_bytes(), original("brainery/guide.md"))
+        self.assertFalse(path.with_suffix(".md.new").exists())
         self.assertEqual((self.root / "brainery/VERSION").read_bytes(), b"new version\n")
         self.assertEqual(user, self.snapshot("brain", "knowledge", "AGENTS.md", "CLAUDE.md"))
         with redirect_stdout(io.StringIO()):
@@ -159,8 +161,8 @@ class Setup(Vault):
         self.assertIn("language", outputs["remind"])
         (self.root / "knowledge/orphan.md").unlink()
         report = self.cli("-m", "brainery.check", cwd=self.root)
-        self.assertEqual(len(report.splitlines()), 5)
-        self.assertEqual(report.count(" OK "), 5)
+        self.assertEqual(len(report.splitlines()), 6)
+        self.assertEqual(report.count(" OK "), 6)
         self.assertNotIn(word, report)
         (self.root / ".brainery/startup-base.json").unlink()
         with self.assertRaises(subprocess.CalledProcessError) as error:
@@ -169,6 +171,8 @@ class Setup(Vault):
         self.assertIn(b"base startup missing", error.exception.stdout)
 
     def test_health_failures(self):
+        self.put(setup.MANIFEST, setup.encode({"starters": dict.fromkeys([
+            "knowledge/a.md", "knowledge/b.md", "brain/Rules/big.md", "brainery/rules/writing.md"])}))
         self.put("knowledge/a.md", "Parent: [b](b.md)")
         self.put("knowledge/b.md", "Parent: [a](a.md)")
         self.assertFalse(check.parents()[0])

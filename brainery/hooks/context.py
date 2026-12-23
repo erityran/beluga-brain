@@ -7,7 +7,10 @@ from brainery.hooks import LIMIT, location
 
 
 def document(name):
-    text = inside("brain/" + name).read_text(encoding="utf-8-sig")
+    try:
+        text = inside("brain/" + name).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return "NOTE Skipped unreadable file brain/" + name
     heading = f"[brain/{name}]\n"
     if len(heading + text) > LIMIT:
         end = text.rfind("\n", 0, LIMIT - 150)
@@ -32,4 +35,13 @@ def context(data):
                 text += "\n" + "\n".join(warnings)
         except (OSError, ValueError):
             text += "\nCheck the thread index manually."
+        from brainery.hooks.daily import startup
+        from brainery.undo import expire
+        try:
+            expire()
+        except OSError:
+            text += "\nNOTE Could not clear old answer copies."
+        tail = startup()
+        if tail:
+            text = text[:LIMIT - len(tail) - 1] + "\n" + tail
     return text

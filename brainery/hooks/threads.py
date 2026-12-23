@@ -2,6 +2,9 @@
 
 import argparse
 import os
+import json
+import sys
+from brainery.privacy import mask
 import re
 from urllib.parse import quote
 from uuid import uuid4
@@ -16,12 +19,20 @@ def maintain(write=False):
     folder = inside("brain/Threads")
     if not folder.is_dir():
         return []
+    manifest = inside(".brainery/manifest.json")
+    if manifest.exists() and "brain/Threads.md" not in json.loads(manifest.read_bytes()).get("starters", {}):
+        return []
     lines, warnings = [], []
     for area in sorted(folder.glob("*.md")):
         if area.is_symlink():
             continue
         topics = []
-        for line in area.read_text(encoding="utf-8-sig").splitlines():
+        try:
+            text = mask(area.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeError):
+            warnings.append("NOTE Skipped unreadable file " + mask(area.name))
+            continue
+        for line in text.splitlines():
             match = re.match(r"^- \*\*(.+?)\*\*", line)
             if not match:
                 continue
@@ -54,14 +65,18 @@ def maintain(write=False):
     if new != old:
         if write:
             temporary = path.with_suffix("." + uuid4().hex + ".tmp")
-            temporary.write_bytes(new.encode("utf-8"))
-            os.replace(temporary, path)
+            try:
+                temporary.write_bytes(new.encode("utf-8"))
+                os.replace(temporary, path)
+            finally:
+                temporary.unlink(missing_ok=True)
         else:
             warnings.append("Thread index needs a refresh. Run with --write.")
     return warnings
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true")
     print("\n".join(maintain(parser.parse_args().write)) or "Thread index is current.")

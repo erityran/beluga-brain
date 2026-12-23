@@ -1,6 +1,6 @@
 # Release checks
 Trigger: release, package, version bump
-Strong: deploy, rollout
+Strong: deploy, rollout, sürüm çıkar
 Exact: ship it
 Exclude: release notes
 

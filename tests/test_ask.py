@@ -88,7 +88,7 @@ class Search(Vault):
                       "\ud800", "9"*5000):
             with self.subTest(query=query[:30]), redirect_stdout(io.StringIO()):
                 ask.main([query])
-        self.assertEqual(ask.search("quartz")[0][0], "answer.md")
+        self.assertEqual(ask.search("quartz"), [])
 
     def test_concurrent_queries(self):
         self.put("parallel.md", "quartz")

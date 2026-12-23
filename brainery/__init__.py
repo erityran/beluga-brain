@@ -1,7 +1,20 @@
 """File-based context and recovery tools for coding agents."""
 
 import os
+import sys
 from pathlib import Path
+
+# Bare -m may have cached this first module before our code got control.
+# The documented -B commands and hook runner prevent even that first write.
+if not sys.dont_write_bytecode and __cached__:
+    cached = Path(__cached__)
+    if cached.parent == Path(__file__).parent / "__pycache__":
+        try:
+            cached.unlink(missing_ok=True)
+            cached.parent.rmdir()
+        except OSError:
+            pass
+sys.dont_write_bytecode = True
 
 
 def root() -> Path:

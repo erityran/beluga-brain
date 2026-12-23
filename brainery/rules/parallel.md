@@ -1,5 +1,5 @@
 # Parallel chats
-Strong: parallel chats, another chat, concurrent edits, same folder
+Strong: parallel chats, another chat, concurrent edits, same folder, paralel sohbet, aynı klasör, başka bir sohbet, eşzamanlı düzenle
 Trigger: simultaneous, sessions
 
 - Agree on file ownership before several chats work in one folder.

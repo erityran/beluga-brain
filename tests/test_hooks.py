@@ -133,7 +133,7 @@ class Hooks(Vault):
 
     def test_reminder_once(self):
         data = {"tool_name": "Edit", "session_id": "writing", "tool_input": {"file_path": NOTES}}
-        self.assertIn("English", remind(data))
+        self.assertIn("brain/Core.md", remind(data))
         self.assertFalse(remind(data))
 
     def test_thread_index(self):
@@ -188,7 +188,7 @@ class Hooks(Vault):
             for group in groups:
                 for hook in group["hooks"]:
                     executable, *args = shlex.split(hook["command"])
-                    self.assertEqual(executable, "python")
+                    self.assertEqual(executable, "PY")
                     seen.add(args[-1])
                     raw = b"\xef\xbb\xbf" + json.dumps(payload).encode()
                     response = self.cli(*args, raw=raw, cwd=self.root, env=env)
