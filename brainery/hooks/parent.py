@@ -8,6 +8,10 @@ from brainery.hooks import tool_file
 
 
 def parent(data):
+    from brainery.undo import tool
+    warning = tool(data, post=True)
+    if warning:
+        return warning
     if data.get("tool_name") != "Write":
         return
     path = tool_file(data)

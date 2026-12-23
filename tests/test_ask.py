@@ -36,7 +36,7 @@ class Search(Vault):
 
     def test_folding(self):
         self.assertEqual(list(ask.terms("YAZICI İzin kağıtları build12")),
-                         ["yazic", "izin", "kagit", "kagitlari", "build", "12", "build"])
+                         ["yazic", "izin", "kagit", "kagitlari", "build12"])
 
     def test_rare_long_name_beats_common_start(self):
         for n in range(30):

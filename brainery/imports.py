@@ -18,7 +18,7 @@ CAP = 8000
 class Scan(list):
     def __init__(self):
         super().__init__()
-        self.private = self.helpers = 0
+        self.private = self.helpers = self.unsupported = 0
         self.unreadable = []
 
     def skip(self, path):
@@ -55,21 +55,25 @@ def linked(path):
 
 
 def files(path, stats, recursive=True):
-    if not allowed(path) or not path.exists() or linked(path):
-        return
-    if path.is_file():
-        yield path
-    else:
-        for child in sorted(path.iterdir()):
-            if not allowed(child):
-                stats.skip(child)
-                continue
-            if child.name.startswith(".") or linked(child):
-                continue
-            if child.is_file():
-                yield child
-            elif recursive:
-                yield from files(child, stats)
+    try:
+        if not allowed(path) or linked(path):
+            return
+        if path.is_file():
+            yield path
+        elif recursive:
+            for child in sorted(path.iterdir()):
+                if not allowed(child):
+                    stats.skip(child)
+                elif not child.name.startswith("."):
+                    yield from files(child, stats)
+        else:
+            for child in sorted(path.iterdir()):
+                if not allowed(child):
+                    stats.skip(child)
+                elif not child.name.startswith(".") and child.is_file() and not linked(child):
+                    yield child
+    except OSError:
+        stats.unreadable.append(mask(path.name))
 
 
 @dataclass
@@ -78,6 +82,7 @@ class Group:
     count: int = 0
     unknown: int = 0
     skipped: int = 0
+    omitted: int = 0
     rows: list = field(default_factory=list)
 
     @property
@@ -85,6 +90,8 @@ class Group:
         return self.title.count("[masked]") + sum(r[3].count("[masked]") for r in self.rows)
 
     def add(self, time, text, priority=3, kind="you said this"):
+        self.omitted += max(0, len(text) - CAP * 3)
+        text = text[:CAP * 3]
         if text.strip():
             self.rows.append((priority, when(time), kind, mask(text.strip())))
 
@@ -211,15 +218,16 @@ def chatgpt(path, stats):
 def notes(path, stats):
     for file in files(path, stats):
         if file.suffix.lower() not in (".md", ".txt"):
+            stats.unsupported += 1
             continue
         group = Group(mask(file.name if file == path else file.relative_to(path).as_posix()), count=1)
         try:
-            text = file.read_text(encoding="utf-8-sig")
+            text = file.read_text(encoding=stats.encoding)
+            stamp = file.stat().st_mtime
         except (OSError, UnicodeError):
             stats.unreadable.append(group.title)
             continue
         text = mask(text)
-        stamp = file.stat().st_mtime
         first = file.stem.lower() in {"agents", "claude", "index", "readme"}
         if not first:
             group.add(stamp, "\n".join(s for s in text.splitlines() if s.startswith("#")), 2, "my guess")
@@ -227,13 +235,16 @@ def notes(path, stats):
         yield group
 
 
-def scan(source, path=None):
+def scan(source, path=None, encoding="utf-8-sig"):
+    from brainery.undo import native
     if path is None and source != "claude":
         raise ValueError("Choose a source path first.")
     path = Path(path) if path is not None else config() / "projects"
+    path = native(path.absolute())
     if not path.exists() or not allowed(path) or not allowed(path.resolve()) or linked(path):
         raise ValueError("Choose an existing non-private source without links.")
     stats = Scan()
+    stats.encoding = encoding
     stats.extend({"claude": claude, "chatgpt": chatgpt, "notes": notes}[source](path, stats))
     return stats
 
@@ -258,6 +269,7 @@ def extract(groups, selection, cap=CAP):
     result, omitted = [], 0
     for i in selected:
         group = groups[i]
+        omitted += bool(group.omitted)
         label = mask(group.title).replace("[", "(").replace("]", ")").replace("|", "/")[:160]
         left = budget
         rows = sorted(group.rows, key=lambda r: "" if r[1] == "unknown" else r[1], reverse=True)

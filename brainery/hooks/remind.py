@@ -6,9 +6,11 @@ from brainery.hooks import session, tool_file
 def remind(data):
     if data.get("tool_name") not in ("Edit", "Write"):
         return
-    from brainery.undo import before_tool
+    from brainery.undo import tool
     try:
-        before_tool(data)
+        warning = tool(data)
+        if warning:
+            return warning
     except (OSError, ValueError):
         return "Undo copy unavailable. Check the file before changing it."
     path = tool_file(data)

@@ -4,7 +4,7 @@ Say “no more tips” whenever you like.
 
 1. Just talk. When something matters, say “Remember that …”
 2. Try asking “What was I working on?”
-3. Say “Undo that” to roll back the last answer’s recorded changes.
+3. Say “undo that” and I’ll put back what I changed in my last answer. It covers the files I edit directly, not everything a command does.
 4. Give each topic its own chat. Long chats get slower and can cost more.
 5. Open brain/ or knowledge/ and fix anything I got wrong. Your notes are plain text.
 6. You can always say “Don’t remember that.”

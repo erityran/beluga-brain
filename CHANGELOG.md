@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- Undo checks the result of each successful Write and Edit. Choose a chat, preview a batch and keep later edits safe. Manual edits now use a context manager. Moves work on individual files.
+- Setup leaves foreign markers alone. Updates keep hook options and startup proof. Removal keeps local Git exclusions and removes an unchanged search test.
+- Startup supplies the local Python path and a short undo ID. Dates come first, warnings are grouped and the three messages share a short budget.
+- Imports count unsupported files and omitted text. Search handles more scripts and detects edits with unchanged timestamps. Checks read staged text in one Git process.
+- The local filter covers more credentials. Automatic copies skip suspected secrets.
+
 ## 0.3.0
 
 - Setup starts with a conversation. Preview answers and file counts, fix a small settings error with consent or start with notes alone.

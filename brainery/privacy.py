@@ -6,7 +6,8 @@ BLOCK = re.compile(r"-----BEGIN [^-\r\n]*PRIVATE KEY-----.*?"
                    r"(?:-----END [^-\r\n]*PRIVATE KEY-----|\Z)", re.I | re.S)
 KEY = re.compile(
     r"""(?ix)
-    (?<![a-z])sk-[\w-]{6,}|gh[pousr]_[\w-]{8,}|github_pat_[\w-]{8,}
+    \beyJ[\w-]+\.[\w-]+\.[\w-]+|\b[a-z][a-z0-9+.-]{0,24}://[^\s/@]+:[^\s/@]*@[^\s]+
+    |(?<![a-z])sk-[\w-]{6,}|gh[pousr]_[\w-]{8,}|github_pat_[\w-]{8,}
     |(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[\w-]{20,}|xox[a-z]-[\w-]{8,}
     |(?<![\w.+-])[\w.+-]+@[\w.-]+\.\w+
     |(?<!\w)[a-z]{2}\d{2}(?:[ -]?[a-z0-9]){11,30}(?!\w)
@@ -19,13 +20,15 @@ FIELD = re.compile(
        |şifre|sifre|parola|gizli[-_ ]?anahtar|anahtar[ıi]m|kimlik|tckn
        |passwort|kennwort|geheimnis|schlüssel|mot[-_ ]de[-_ ]passe|clé|jeton
        |contraseña|contrasena|clave|secreto|senha|iban|ssn|passport|identity[-_ ]?(?:no|number))
-    [\w-]*["']?[ \t]*(?:[:=][ \t]*|(?:is|ist|est|es)[ \t]+|(?<=\s))
+    [\w-]*["']?[ \t]*(?:[:=|][ \t]*(?:\r?\n[ \t]*)?|
+        (?:is|ist|est|es)[ \t]+(?!(?:a|an|the)\s)|
+        (?<=\s)(?:(?<=parolam\s)|(?<=şifrem\s)|(?<=bearer\s)|(?=\S*[\d!@$%&*+_])|(?=\S*(?-i:[a-z][A-Z]))))
     (?:“[^”\r\n]*”|‘[^’\r\n]*’|"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;|]+)
     """)
 ATTACHED = re.compile(
     r"(?i)(?<!\w)[\w-]{0,64}?(?:password|passwort|kennwort|parola|şifre|sifre|contraseña|"
     r"mot de passe|api[_-]?key|access[_-]?key|access[_-]?token|pwd|passwd|github_token|token(?!s\b)|secret(?!s\b))"
-    r"[\w-]+[^\s,;|:='\".]*|(?<!\w)(?:token|secret|pin)[\w-]*\d[\w-]*")
+    r"(?!s\b)[\w-]+[^\s,;|:='\".]*|(?<!\w)(?:token|secret|pin)[\w-]*\d[\w-]*")
 # A date beside a card must not consume the card's first digits.
 NUMBER = re.compile(r"(?<!\d)\d{4}-\d\d-\d\d(?!\d)|(?<!\d)\+?\d(?:[ \t().-]*\d){6,}(?!\d)")
 
@@ -58,6 +61,9 @@ def mask(text):
     text = KEY.sub("[masked]", text)
     # Hide grouped numbers before a label can consume only the first group.
     text = NUMBER.sub(number, text)
+    # A short password may wrap onto the next line without indentation.
+    text = re.sub(r"(?im)\b(?:password|passwd|passphrase|şifre|parola)\s*[:=][^\r\n]*\r?\n[ \t]*[^\s]+[ \t]*(?=\r?$)",
+                  "[masked]", text)
     text = FIELD.sub("[masked]", text)
     return ATTACHED.sub("[masked]", text)
 

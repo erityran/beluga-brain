@@ -95,6 +95,7 @@ class Setup(Vault):
         custom = self.put("brainery/guide.md", "mine")
         self.command("remove", "--yes")
         user.pop("knowledge/.gitignore")
+        user.pop("knowledge/setup-check.md")
         user["knowledge/index.md"] = b"index\r\n"
         self.assertEqual(user, self.snapshot("brain", "knowledge"))
         self.assertEqual(custom.read_bytes(), b"mine")
@@ -199,7 +200,8 @@ class Setup(Vault):
         self.put(name, "hidden")
         self.assertFalse(ask.search("hidden"))
         with self.assertRaises(ValueError):
-            undo.Batch("privacy").edit(name)
+            with undo.Batch("privacy").edit(name):
+                self.fail("private")
 
     def test_all_shipped_triggers(self):
         shutil.copytree(REPO / "template", self.root, dirs_exist_ok=True)

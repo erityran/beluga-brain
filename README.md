@@ -5,8 +5,8 @@ Not a second brain. The whole one.
 Every new chat with an AI can feel like meeting a stranger. You explain who you are, what you were doing and where you left off. Brainery was made to end that. It's a folder on your own computer where your agent keeps what it learns about you, your projects and your decisions. The next chat can pick up where you stopped.
 
 - Plain notes you can read and change.
-- Search that can find a line in a second, in your language too.
-- Undo for changes the agent records.
+- Search that finds a line in your language.
+- An undo helper for recent edits.
 - A few good habits that travel from chat to chat.
 
 ## Start
@@ -21,7 +21,7 @@ The **check word** is a short phrase made just for this folder. It reaches the a
 
 ## What happens on its own?
 
-Claude Code runs small local commands called hooks when it trusts the folder and allows them. They supply your background and rules, show up to five open topics and coming dates, and match English and Turkish phrases to more rules. They take a copy before Write or Edit changes a file.
+Claude Code runs small local commands called hooks when it trusts the folder and allows them. They supply your background and rules, show up to five open topics and coming dates, and match English and Turkish phrases to more rules. Automatic undo covers the agent’s Write and Edit tools, not shell commands, and Claude Code has its own rewind.
 
 **The agent decides what to write.** It has instructions to save useful facts, ask before replacing a conflicting fact and add search words after a miss. It can forget or misunderstand. Say “remember that”, “don't remember that” or “what was I working on?” Open the files to see what it kept.
 
@@ -33,7 +33,7 @@ If the download is unavailable, use an unpacked release you trust. Keep it separ
 
 From the release folder try `py -3 -B brainery/setup.py detect --target "../my notes"` on Windows or `python3 -B brainery/setup.py detect --target "../my notes"` on macOS and Linux. Replace the destination with your folder. Keep its full path at 150 characters or less.
 
-**PY means the full Python path printed by detect.** Replace PY with that quoted path in every example. In PowerShell put & before it. Setup records the tested path in the installed AGENTS.md and local hook settings.
+**PY means the full Python path printed by detect.** Replace PY with that quoted path in every example. In PowerShell put & before it. Setup keeps it in local settings. The next chat gets it at startup.
 
 ```text
 PY -B brainery/setup.py --target "../my notes"
@@ -43,23 +43,25 @@ Enter and ok accept the displayed default. Check the preview. Ask for List for d
 
 ## Try it
 
-From the installed folder use the path in AGENTS.md.
+From the installed folder use the Python path from startup or `.claude/settings.local.json`.
 
 ```text
 PY -B -m brainery.check
 PY -B -m brainery.ask quartzpinewheel
 PY -B -m brainery.undo list
-PY -B -m brainery.undo last --dry-run
-PY -B -m brainery.undo last
+PY -B -m brainery.undo last --chat CHAT --dry-run
+PY -B -m brainery.undo undo BATCH
 ```
 
-Search refreshes on each question. Look for `knowledge/setup-check.md`. The check includes startup proof, links, parents, rules and possible secrets. It names unreadable files and skips them. Problems in your own notes get a NOTE. Review any .env or possible exposure before sharing. Filters can miss secrets and flag harmless numbers.
+With many notes, use `--build-index` on setup or run `PY -B -m brainery.ask --refresh` after a big import. The first build can take a few seconds. Search checks for changes on each question. Look for `knowledge/setup-check.md`. The check includes startup proof, links, parents, rules and possible secrets. It names unreadable files and skips them. Link problems in your own notes get a NOTE. Possible credentials make the check fail. Review any .env or possible exposure before sharing. Filters can miss secrets and flag harmless numbers.
 
-Say “undo the last answer” for the latest recorded Write or Edit batch. Shell changes need a batch of their own. Ask to preview before reversing later edits. Automatic copies expire after 14 days of age as you use Brainery. Manual batches keep their copies. Keep independent backups.
+Say “undo the last answer” to preview this chat's latest recorded changes. CHAT is the short undo ID from startup. With no ID, `last` lists three recent answers and changes nothing. Use the BATCH printed by the preview after you agree. A later edit stays in place. Ask about a skipped file before trying `--force FILE`. Automatic copies expire after 14 days. Files that look like credentials may have no copy. Keep your own backups.
+
+In a Git project, use a separate folder if you can. Otherwise setup adds local exclusions for your notes, projects, sources, archives, settings and backups. They stay after removal. Already tracked files can still travel. Look at the plan before you decide. Sharing ordinary notes needs a separate choice.
 
 ## Find your way around
 
-- [The index](template/knowledge/index.md) points to your notes. Existing folders get a short map. Decisions go in `knowledge/decisions/`. Steps with dates go in `brain/Journal.md`. Write dates as YYYY-MM-DD.
+- [The index](template/knowledge/index.md) points to your notes. Existing folders get a short map. Decisions go in `knowledge/decisions/`. Steps with dates go in `brain/Journal.md`. Start a line with YYYY-MM-DD. Put `[x]` before the date or `Done` or `Bitti` right after it to finish.
 - Your background and preferences live in `brain/Core.md` and `brain/Rules.md`. Personal rules win except for [B1](brainery/rules-base.md). Add a line such as `Off: B4` to turn off one of the other defaults.
 - [Add a rule](template/brain/Rules/README.md) using words you type. [The guide](brainery/guide.md) covers more languages, search, undo, privacy, updates and removal. [The ten tips](brainery/tips.md) arrive one at a time. Say “no more tips” to stop them.
 - The [examples](examples/knowledge/index.md) stay in the release. Other local agents can follow [AGENTS.md](template/AGENTS.md) by hand. Only an agent running the configured hooks gets automatic context and copies.

@@ -8,6 +8,7 @@ import secrets
 import shlex
 import sqlite3
 import sys
+import subprocess
 from contextlib import closing
 from datetime import date
 from pathlib import Path
@@ -68,6 +69,7 @@ def repair(yes):
         changes.write(backup, old)
         changes.write(name, (b"\xef\xbb\xbf" if old.startswith(b"\xef\xbb\xbf") else b"") + candidate.encode())
     if yes:
+        repository(changes)
         changes.commit("repair")
     elif changes.files:
         print("Run repair --yes to accept.")
@@ -115,6 +117,8 @@ def unmerge(changes, record, name, fallback):
     if old is None:
         return
     info = record.get("originals", {}).get(name, {})
+    if not info:
+        return
     if api.digest(old) == info.get("written") and not info.get("changed"):
         fallback = base64.b64decode(info["bytes"]) if info["bytes"] is not None else None
     elif name in IGNORE and info.get("extra"):
@@ -175,6 +179,8 @@ def starters(changes, answers, record):
             changes.messages.extend(f"Remember {k}: {v}" for k, v in fields.items())
         else:
             changes.kept.append(name)
+            if name == "brain/Threads.md" and name not in created and (BEGIN in old or END in old):
+                changes.messages.append(f"Foreign markers in {name}. Leave this file alone.")
             for k, v in fields.items():
                 if v.encode() not in old:
                     not_applied.append(f"{k} ({v})")
@@ -202,6 +208,8 @@ def starters(changes, answers, record):
         if inside("knowledge/private").exists():
             raise ValueError("The private folder path is occupied by a file.")
         changes.dirs.append("knowledge/private")
+    if changes.protect:
+        return
     for name, lines in IGNORE.items():
         before = api.existing(name)
         old = before or b""
@@ -216,6 +224,8 @@ def candidate(changes, record, name, data):
     pending = record.setdefault("pending", {})
     path = name + ".new"
     old = api.existing(path)
+    if old == data and path not in pending:
+        return
     if old is not None and api.digest(old) != pending.get(path) and old != data:
         path += "." + api.digest(data)[:8]
         if api.existing(path) not in (None, data):
@@ -230,36 +240,48 @@ def block(changes, record, name, content, remove):
     before = api.existing(name)
     old = before or b""
     blocks = record.setdefault("blocks", {})
-    if BEGIN not in old and (remove or (name == "CLAUDE.md" and b"@AGENTS.md" in old)):
-        return
-    updated = api.marked(old, content, remove)
-    current = old.partition(BEGIN)[2].partition(END)[0].strip().replace(b"\r\n", b"\n")
+    from brainery import markers
+    pair = markers(old)
     last = blocks.get(name)
-    if remove:
-        if last and api.digest(current) != last:
+    if BEGIN in old or END in old:
+        if not pair or not last:
+            changes.messages.append(f"Foreign markers in {name}. Leave this file alone.")
             changes.kept.append(name)
             return
-        changes.write(name, updated if updated or name in record.get("empty", []) else None)
+        head, body, tail = pair
+        current = api.digest(body.strip().replace(b"\r\n", b"\n"))
+        if current != last:
+            changes.messages.append(f"Edited block in {name}. Keep your changes.")
+            if not remove and api.digest(content.strip()) != last:
+                candidate(changes, record, name, head + BEGIN + b"\n" + content.strip() + b"\n" + END + tail)
+            return
+        if remove:
+            data = head.removesuffix(b"\n") + (tail[2:] if tail.startswith(b"\r\n") else tail.removeprefix(b"\n"))
+            changes.write(name, data if data or name in record.get("empty", []) else None)
+            return
+    elif remove or (name == "CLAUDE.md" and b"@AGENTS.md" in old):
+        return
     else:
         if before == b"" and name not in record.setdefault("empty", []):
             record["empty"].append(name)
-        new = api.digest(content.strip().replace(b"\r\n", b"\n"))
-        if last and BEGIN in old and api.digest(current) not in (last, new):
-            if new != last:
-                candidate(changes, record, name, updated)
-        else:
-            changes.write(name, updated)
-        blocks[name] = new
+        head, tail = old + (b"\n" if old else b""), b"\n"
+    if name == INDEX and name not in record.get("starters", {}) and re.search(rb"(?m)^# (Knowledge|Bilgi)\s*$", head):
+        content = b"- [Search check](setup-check.md)" if not record["light"] and b"(setup-check.md)" not in head else b""
+        if not content:
+            return
+    updated = head + BEGIN + b"\n" + content.strip() + b"\n" + END + tail
+    if not markers(updated):
+        changes.messages.append(f"Unclosed code fence in {name}. Leave it alone.")
+        return
+    changes.write(name, updated)
+    blocks[name] = api.digest(content.strip().replace(b"\r\n", b"\n"))
 
 
 def instructions(changes, record, remove, light):
     for name in ("CLAUDE.md", "AGENTS.md"):
         content = b"" if remove else (api.SOURCE / "template" / name).read_bytes()
-        if name == "AGENTS.md" and not remove:
-            if light:
-                content = content.split(b"## Engine")[0] + b"\nNotes only. Read and edit by hand. Ask to add the engine later.\n"
-            else:
-                content = content.replace(b"{{PYTHON}}", sys.executable.encode())
+        if name == "AGENTS.md" and light and not remove:
+            content = content.split(b"## Engine")[0] + b"\nNotes only. Read and edit by hand. Ask to add the engine later.\n"
         block(changes, record, name, content, remove)
 
 
@@ -275,14 +297,16 @@ def configure(changes, record, remove):
             if (len(args) != 3 or args[-1] != "--brainery" or
                     Path(args[0]).parts[-3:] != ("brainery", "hooks", "run.py")):
                 raise ValueError("Unrecognized hook in the installation record.")
-    api.configure(local, previous, remove)
+    hooks = api.configure(local, previous, remove)
     data = api.encode(local)
     if remove:
         unmerge(changes, record, api.LOCAL, data if local else None)
     else:
         remember_original(record, api.LOCAL, before, data)
         changes.write(api.LOCAL, data)
-        record.update(root=str(root()), hooks=dict(api.commands()), generation=uuid4().hex)
+        if hooks != previous or before != data or not record.get("generation"):
+            record["generation"] = uuid4().hex
+        record.update(root=str(root()), hooks=hooks)
 
 
 def engine(changes, record, remove):
@@ -340,20 +364,21 @@ def cleanup(changes, record):
             changes.cleanup.append(name)
     for folder in ("brainery", "brainery/hooks"):
         cache = inside(folder + "/__pycache__")
-        if not cache.is_dir() or cache.is_symlink():
+        if folder not in record.get("dirs", []) or not cache.is_dir() or cache.is_symlink():
             continue
         for path in cache.glob("*.pyc"):
             if folder + "/" + path.name.split(".")[0] + ".py" in api.MANAGED:
                 changes.write(path.relative_to(root()).as_posix(), None)
         changes.cleanup.append(folder + "/__pycache__")
-    for name in created:
-        if name not in api.STARTERS and name not in {
-                f"{folder}/{area}.md" for folder in ("knowledge", "brain/Threads") for area in api.AREAS.values()}:
-            continue
-        old = api.existing(name)
-        if old == b"":
-            changes.write(name, None)
-    changes.write(api.CHECK, None)
+    proof = "knowledge/setup-check.md"
+    old = api.existing(proof)
+    if old is not None and api.digest(old) == created.get(proof):
+        changes.write(proof, None)
+        index = api.existing(INDEX)
+        if index and api.digest(index) == created.get(INDEX):
+            changes.write(INDEX, index.replace(b"- [Search check](setup-check.md)\n", b""))
+    if not record.get("light") and record.get("proof", True):
+        changes.write(api.CHECK, None)
     changes.write(api.MANIFEST, None)
     # Keep a self-contained restore entry point even if installed code was edited.
     recovery = ".brainery-removed/" + uuid4().hex[:8] + "/brainery/"
@@ -432,6 +457,59 @@ def migrate(record):
             record.setdefault("pending", {})[suggestion] = api.digest(old)
 
 
+def repository(changes, share=False):
+    base = next((p for p in (root(), *root().parents) if (p / ".git").exists()), None)
+    if base is None:
+        return
+
+    def git(*args, valid=(0,), data=None):
+        result = subprocess.run(["git", "-C", str(base), *args], input=data, capture_output=True, timeout=15)
+        if result.returncode not in valid:
+            raise ValueError("Cannot verify Git privacy. Choose a folder outside this project.")
+        return result.stdout
+
+    prefix = root().relative_to(base).as_posix()
+    prefix = "" if prefix == "." else prefix + "/"
+    exclude = base / os.fsdecode(git("rev-parse", "--git-path", "info/exclude").rstrip())
+    if exclude.is_symlink() or exclude.parent.is_symlink() or "\n" in prefix:
+        raise ValueError("Unsafe Git exclusions. Choose a separate folder.")
+    remote = git("config", "--local", "--get-regexp", r"^remote\..*\.url$", valid=(0, 1))
+    changes.messages.append("Git work tree " + ("with a remote." if remote else "without a remote.") +
+                            " Prefer a folder outside this project.")
+    personal = ["brain/", "knowledge/", "projects/", "archive/", "sources/"]
+    private = [".brainery/", ".brainery-removed/", api.LOCAL, api.LOCAL + ".broken",
+               api.SHARED + ".broken", "knowledge/private/"]
+    names = private + personal
+    tracked = git("ls-files", "-z", "--", *[":(literal)" + prefix + n for n in names])
+    unsafe = False
+    for name in tracked.rstrip(b"\0").split(b"\0"):
+        if name:
+            if os.fsdecode(name)[len(prefix):].startswith((".brainery/", ".brainery-removed/", api.LOCAL)):
+                unsafe = True
+            changes.messages.append("Already tracked by Git. Exclusions cannot hide " + os.fsdecode(name))
+    paths = private if share else names
+    changes.messages.append("Local .git/info/exclude will keep these private even after removal: " + ", ".join(paths))
+    if share:
+        changes.messages.append("Sharing chosen. Git may take notes, projects, sources and archives.")
+    escaped = re.sub(r"([*?\\\[])", r"\\\1", prefix)
+    rules = [("/" + escaped + n).encode() for n in paths + [".env*", "**/.env*", "**/*.new*"]]
+
+    def protect():
+        if unsafe:
+            raise ValueError("Git tracks private settings or recovery files. Choose another folder or untrack them first.")
+        exclude.parent.mkdir(exist_ok=True)
+        old = exclude.read_bytes() if exclude.exists() else b""
+        missing = [line for line in rules if line not in old.splitlines()]
+        if missing:
+            with exclude.open("ab") as stream:
+                stream.write(b"\n" + b"\n".join(missing) + b"\n")
+        probes = b"".join(os.fsencode(prefix + n + ("probe" if n.endswith("/") else "")) + b"\0" for n in paths)
+        if git("check-ignore", "--no-index", "--stdin", "-z", data=probes) != probes:
+            raise ValueError("Git rules override local privacy. Choose a folder outside this project.")
+
+    changes.protect = protect
+
+
 def plan(action, answers, light):
     api.check_path()
     changes = api.Changes()
@@ -444,6 +522,11 @@ def plan(action, answers, light):
         raise ValueError("This folder already has the engine. Run setup without --light.")
     if remove:
         light = record.get("light", False)
+    if action == "apply" and answers.get("build_index") and not light:
+        changes.messages.append("Build the local search index after setup. This can take a few seconds.")
+    if action == "apply" and answers.get("share_notes"):
+        record["share"] = True
+    repository(changes, not remove and record.get("share"))
     if not light and not remove:
         with closing(sqlite3.connect(":memory:")) as db:
             db.execute("CREATE VIRTUAL TABLE probe USING fts5(text)")
@@ -460,6 +543,9 @@ def plan(action, answers, light):
         if not light and api.existing(api.CHECK) is None:
             words = "amber brook cedar cloud coral dawn fern frost glow lake moon moss oak rain reed sky star tide".split()
             changes.write(api.CHECK, api.encode({"word": " ".join(secrets.SystemRandom().sample(words, 2))}))
+            record["proof"] = True
+        elif action == "apply" and "proof" not in record and not record.get("version"):
+            record["proof"] = False
         dirs = set(record.get("dirs", []))
         dirs.update(d for d in allowed_dirs() if not inside(d).exists() and
                     (d in changes.dirs or any(n.startswith(d + "/") for n in changes.files)))

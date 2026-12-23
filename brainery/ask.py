@@ -18,7 +18,7 @@ from brainery.privacy import mask
 from brainery import inside, root, state
 
 
-INDEX_VERSION = 3  # Raise it when terms() changes, so old indexes are rebuilt.
+INDEX_VERSION = 4  # Raise it when terms() changes, so old indexes are rebuilt.
 
 
 def whole(word):
@@ -30,11 +30,13 @@ def terms(text):
     folded = unicodedata.normalize("NFKD", text.casefold().replace("ı", "i"))
     plain = "".join(c for c in folded if not unicodedata.combining(c))
     for word in re.findall(r"[^\W_]+", plain):
-        match = re.fullmatch(r"([^\d]+)(\d+)", word)
-        if match:  # A label like build12 also appears as two words.
-            yield match[1][:5]
-            yield match[2]
-        yield word if word.isdecimal() else word[:5]
+        if re.search(r"[\u3400-\u9fff]", word):
+            yield from word
+            yield from (word[i:i+2] for i in range(len(word)-1))
+            continue
+        if word.startswith("ال") and len(word) > 3:
+            yield word[2:][:5]
+        yield word[:5] if word.isalpha() else word
         if word.isalpha():
             # Turkish softens a final consonant before a vowel suffix.
             for i in range(3, min(len(word) - 1, 5)):
@@ -90,7 +92,8 @@ def notes():
                             pending.append(Path(entry.path))
                     elif stat.S_ISREG(info.st_mode) and entry.name.lower().endswith(".md"):
                         name = Path(entry.path).relative_to(base).as_posix()
-                        yield name, (info.st_mtime_ns, info.st_size)
+                        changed = change_time(entry.path) if os.name == "nt" else info.st_ctime_ns
+                        yield name, (changed, info.st_size)
         except OSError:
             continue
 
@@ -117,7 +120,24 @@ def read_note(name):
         return None
 
 
-def refresh(db):
+def change_time(path):
+    # Windows st_ctime is creation time. FILE_BASIC_INFO also has a change time.
+    import ctypes as c
+    kernel = c.windll.kernel32
+    create = kernel.CreateFileW
+    create.restype = c.c_void_p
+    handle = create(path, 0x80, 7, None, 3, 0x00200000, None)
+    if handle == c.c_void_p(-1).value:
+        return None
+    try:
+        info = (c.c_longlong * 5)()
+        if kernel.GetFileInformationByHandleEx(c.c_void_p(handle), 0, info, c.sizeof(info)):
+            return info[3]
+    finally:
+        kernel.CloseHandle(c.c_void_p(handle))
+
+
+def refresh(db, force=False):
     # Serialize the scan and update. Two agents can discover the same new note.
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -131,7 +151,7 @@ def refresh(db):
                       USING fts5(path UNINDEXED, name, heading, body)""")
         old = {p: (stamp, size) for p, stamp, size in db.execute("SELECT * FROM notes")}
         current = dict(notes())
-        changed = [p for p in current if current[p] != old.get(p)]
+        changed = [p for p in current if force or current[p][0] is None or current[p] != old.get(p)]
         remove = (old.keys() - current.keys()) | (old.keys() & set(changed))
         # A single scan avoids one full FTS table scan per removed file.
         if remove:
@@ -228,7 +248,7 @@ def main(args):
         print(f'Usage: "{sys.executable}" -B -m brainery.ask WORDS... | --refresh')
     elif args == ["--refresh"]:
         with closing(connect()) as db:
-            total, changed = refresh(db)
+            total, changed = refresh(db, force=True)
             print(f"{total} notes, {changed} read")
     else:
         found = search(" ".join(args), 10)

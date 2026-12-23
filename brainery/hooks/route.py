@@ -1,6 +1,7 @@
 """Route each prompt to Markdown branches using their own trigger headers."""
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
@@ -9,6 +10,11 @@ from brainery.hooks import LIMIT, location, session
 
 AUTO = re.compile(r"<task-notification>|\[SYSTEM NOTIFICATION|<agent-message\b[^>]*>\s*\[Subagent", re.I)
 REMINDER = re.compile(r"<system-reminder>.*?(?:</system-reminder>|\Z)", re.S | re.I)
+
+
+def normalize(text):
+    text = unicodedata.normalize("NFC", text).replace("İ", "i").casefold()
+    return re.sub(r"[\u064b-\u065f\u0670]", "", text)
 
 
 @dataclass
@@ -39,13 +45,17 @@ def branches():
                     title = line[2:].strip()
                 key, _, values = line.partition(":")
                 if key.lower() in tags:
-                    tags[key.lower()].extend(x.strip().replace("İ", "i").casefold() for x in values.split(",") if x.strip())
+                    tags[key.lower()].extend(normalize(x.strip()) for x in values.split(",") if x.strip())
             result[path.relative_to(root()).as_posix()] = Branch(title, text, tags)
     return result
 
 
 def pattern(term):
     # Short prefixes matched unrelated words. "api" must not match "apiculture".
+    if re.search(r"[\u3400-\u9fff]", term):
+        return re.escape(term)
+    if re.match(r"[\u0600-\u06ff]", term):
+        return r"(?<!\w)(?:ال)?" + re.escape(term) + r"(?!\w)"
     end = r"(?!\w)" if len(term) <= 3 else ""
     return r"(?<!\w)" + re.escape(term).replace(r"\ ", r"\s+") + end
 
@@ -82,7 +92,7 @@ def chain(path, catalog):
 def matches(message, catalog):
     if not isinstance(message, str) or AUTO.search(message[:1500]):
         return {}
-    message = REMINDER.sub(" ", message).replace("İ", "i").casefold()
+    message = normalize(REMINDER.sub(" ", message))
     hits = []
     for path, branch in catalog.items():
         level = strength(message, branch)
@@ -105,8 +115,9 @@ def route(data):
     if not isinstance(prompt, str) or not prompt.strip() or AUTO.search(prompt[:1500]) or not location(data):
         return
     from brainery.hooks.daily import prompt_tip
-    with session(data, "answer") as answer:
-        answer.clear()
+    from brainery.undo import discard, locked
+    with locked(), session(data, "answer") as answer:
+        discard(answer)
     tip = prompt_tip(prompt)
     catalog = branches()
     hits = matches(prompt, catalog)

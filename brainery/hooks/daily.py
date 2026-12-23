@@ -54,15 +54,15 @@ def startup():
     due, topics = [], []
     today = date.today()
     for line in lines(inside("brain/Journal.md")):
-        match = re.search(r"\b\d{4}-\d\d-\d\d\b", line)
-        if not match or re.search(r"\b(done|cancelled|completed|bitti|tamamlandı)\b|\[x\]", line, re.I):
+        match = re.match(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[ \]\s+)?(\d{4}-\d\d-\d\d)(?=\s|$)(.*)", line)
+        if not match or re.match(r"\s+(?:done|bitti)\b", match[2], re.I):
             continue
         try:
-            day = date.fromisoformat(match[0])
+            day = date.fromisoformat(match[1])
         except ValueError:
             continue
         if today <= day <= today + timedelta(days=14):
-            due.append((day, "Due " + line[:160]))
+            due.append((day, "Due " + match[1] + match[2][:150]))
     for path in sorted(inside("brain/Threads").glob("*.md")):
         for line in lines(path):
             if re.match(r"^- \*\*.+?\*\*", line) and not re.search(

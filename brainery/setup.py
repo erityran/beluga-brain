@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import sqlite3
+import subprocess
 import sys
 from contextlib import closing
 from datetime import date
@@ -69,7 +70,10 @@ def detect(light=False):
     if light:
         return
     if sys.version_info < (3, 9):
-        raise ValueError("Use Python 3.9 or newer.")
+        raise ValueError("This Python is too old. Try Python 3.9 or newer.")
+    if not Path(sys.executable).is_file() or subprocess.run(
+            [sys.executable, "--version"], capture_output=True, timeout=5).returncode:
+        raise ValueError("This Python path cannot run. Try the next one.")
     with closing(sqlite3.connect(":memory:")) as db:
         db.execute("CREATE VIRTUAL TABLE probe USING fts5(text)")
     print("Python", sys.version.split()[0], "with SQLite FTS5:", sys.executable)
@@ -124,7 +128,7 @@ def commands():
         ("SessionStart", "", ["context", "rules", "base"]),
         ("UserPromptSubmit", "", ["route"]),
         ("PreToolUse", "Write|Edit", ["remind"]),
-        ("PostToolUse", "Write", ["parent"]),
+        ("PostToolUse", "Write|Edit", ["parent"]),
     ):
         group = {"hooks": [{"type": "command", "command": sys.executable,
                             "args": [script, handler, "--brainery"]} for handler in handlers]}
@@ -135,36 +139,30 @@ def commands():
 
 def configure(obj, old, remove):
     hooks = obj.setdefault("hooks", {})
+    fresh = {} if remove else dict(commands())
     for event, group in old.items():
         groups = hooks.get(event, [])
         for g in groups[:]:
-            kept = [h for h in g["hooks"] if h not in group["hooks"]]
-            if len(kept) != len(g["hooks"]):
+            kept = []
+            for hook in g["hooks"]:
+                if not any(hook.get("args") == h["args"] and hook.get("command") == h["command"]
+                           for h in group["hooks"]):
+                    kept.append(hook)
+                    continue
+                for new in fresh.get(event, {}).get("hooks", []):
+                    if new["args"][1] == hook["args"][1]:
+                        new.update({k: v for k, v in hook.items() if k not in new})
+            if kept:
                 g["hooks"] = kept
-                if not kept:
-                    groups.remove(g)
+            elif g["hooks"]:
+                groups.remove(g)
         if not groups:
             hooks.pop(event, None)
-    if not remove:
-        for event, group in commands():
-            hooks.setdefault(event, []).append(group)
+    for event, group in fresh.items():
+        hooks.setdefault(event, []).append(group)
     if not hooks:
         obj.pop("hooks", None)
-
-
-def marked(old, content, remove=False):
-    begin, end = b"<!-- brainery:begin -->", b"<!-- brainery:end -->"
-    if begin in old or end in old:
-        if old.count(begin) != 1 or old.count(end) != 1 or old.index(begin) > old.index(end):
-            raise ValueError("Repair mismatched Brainery markers before continuing.")
-        head, rest = old.split(begin)
-        tail = rest.split(end)[1]
-        if not remove:
-            return head + begin + b"\n" + content.strip() + b"\n" + end + tail
-        return head.removesuffix(b"\n") + tail.removeprefix(b"\n")
-    if remove:
-        return old
-    return old + (b"\n" if old else b"") + begin + b"\n" + content.strip() + b"\n" + end + b"\n"
+    return fresh
 
 
 def digest(data):
@@ -192,6 +190,7 @@ class Changes:
         self.kept = []
         self.messages = []
         self.cleanup = []
+        self.protect = None
 
     def write(self, name, data):
         if name not in undo.SETUP_RECORDS:
@@ -226,35 +225,35 @@ class Changes:
             print("Keep existing", privacy.mask(name))
 
     def commit(self, label):
+        if self.protect:
+            self.protect()
         if not (self.files or self.moves or self.dirs):
             print("Nothing to change.")
             return
         batch = undo.Batch(label)
         try:
-            for name in self.dirs:
-                inside(name).mkdir(parents=True, exist_ok=True)
-            for name, (before, data) in self.files.items():
-                path = inside(name)
-                if existing(name) != before:
-                    raise ValueError(f"{name} changed during setup. Try again.")
-                if name in undo.SETUP_RECORDS:
-                    batch.setup_record(name)
-                elif before is not None:
-                    batch.edit(name)
-                if data is None:
-                    path.unlink()
-                else:
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    temp = path.with_name("." + uuid4().hex + ".tmp")
-                    try:
-                        temp.write_bytes(data)
-                        os.replace(temp, path)
-                    finally:
-                        temp.unlink(missing_ok=True)
-                    if before is None and name not in undo.SETUP_RECORDS:
-                        batch.new(name)
-            for name, dest in self.moves.items():
-                batch.move(name, dest)
+            with undo.writer() as batch.log:
+                for name in self.dirs:
+                    inside(name).mkdir(parents=True, exist_ok=True)
+                for name, (before, data) in self.files.items():
+                    path = inside(name)
+                    if existing(name) != before:
+                        raise ValueError(f"{name} changed during setup. Try again.")
+                    backup = undo.snapshot(batch.id, path) if before is not None else None
+                    if data is None:
+                        path.unlink()
+                    else:
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        temp = path.with_name("." + uuid4().hex + ".tmp")
+                        try:
+                            temp.write_bytes(data)
+                            os.replace(temp, path)
+                        finally:
+                            temp.unlink(missing_ok=True)
+                    batch._step("new" if before is None else "edit", path=name, backup=backup,
+                                result=digest(data) if data is not None else None)
+                for name, dest in self.moves.items():
+                    batch.move(name, dest)
         except Exception:
             undo.undo(batch.id)
             raise
@@ -367,10 +366,12 @@ def save_items(items, selection):
     text = existing(index) or b"# Knowledge\n"
     if link not in text:
         changes.write(index, text + b"\n" + link)
+    from brainery.maintenance import repository
+    repository(changes)
     changes.commit("import")
 
 
-def material(source, path=None, action="review", selection="", cap=imports.CAP):
+def material(source, path=None, action="review", selection="", cap=imports.CAP, encoding="utf-8-sig"):
     print("What I read goes to the AI provider.")
     if source == "claude":
         print("Terminal chats normally expire after 30 days. Desktop chats are kept separately.")
@@ -381,7 +382,8 @@ def material(source, path=None, action="review", selection="", cap=imports.CAP):
                 return
         if ask("Count this material? [y/N]").lower() not in ("yes", "y"):
             return
-    groups = imports.scan(source, path)
+    groups = imports.scan(source, path, encoding)
+    print(groups.unsupported, "unsupported files,", sum(g.omitted for g in groups), "characters omitted.")
     if action != "extract":
         print(sum(g.hidden for g in groups), "possible secrets hidden,", groups.private,
               "private folders skipped,", groups.helpers, "helper entries skipped.")
@@ -431,6 +433,8 @@ def main(argv=None):
     parser.add_argument("action_arg", nargs="?")
     parser.add_argument("--target", type=Path, default=Path.cwd())
     parser.add_argument("--answers-json", choices=["-"])
+    parser.add_argument("--build-index", action="store_true")
+    parser.add_argument("--share-notes", action="store_true")
     parser.add_argument("--light", action="store_true")
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
@@ -441,6 +445,7 @@ def main(argv=None):
     parser.add_argument("--source", choices=["claude", "chatgpt", "notes"], default="claude")
     parser.add_argument("--path", type=Path)
     parser.add_argument("--select", default="")
+    parser.add_argument("--encoding", choices=["utf-8-sig", "cp1254"], default="utf-8-sig")
     parser.add_argument("--cap", type=int, default=imports.CAP)
     args = parser.parse_args(argv)
     os.environ["BRAINERY_ROOT"] = str(args.target.resolve())
@@ -456,7 +461,7 @@ def main(argv=None):
                 raise ValueError("Saving requires a second yes.")
             save_items(stdin_json(), args.select)
         elif args.action_arg in ("count", "scan", "extract", "review"):
-            material(args.source, args.path, args.action_arg, args.select, args.cap)
+            material(args.source, args.path, args.action_arg, args.select, args.cap, args.encoding)
         else:
             parser.error("Choose import count, scan, extract, review or save.")
         return
@@ -510,8 +515,7 @@ def main(argv=None):
             answers = interview()
         action = "apply"
     else:
-        changes = prepare("apply" if action == "plan" else action,
-                          {k: answers[k] for k, _, _ in QUESTIONS[:-1]}, args.light)
+        changes = prepare("apply" if action == "plan" else action, answers, args.light)
         changes.preview(args.full)
         if action == "plan" or args.dry_run:
             return
@@ -523,6 +527,9 @@ def main(argv=None):
         from brainery.maintenance import restore_help
         restore_help(changes, batch_id)
     if action == "apply":
+        if args.build_index and not args.light:
+            from brainery.ask import main as index
+            index(["--refresh"])
         print("Notes ready. Run full setup later to add the engine." if args.light else PROOF)
         for source_name in ([] if args.light else answers.get("sources", [])):
             material(source_name)
@@ -535,5 +542,5 @@ if __name__ == "__main__":
         stream.reconfigure(encoding="utf-8")
     try:
         sys.exit(main())
-    except (OSError, ValueError, sqlite3.Error, EOFError, KeyError, TypeError) as error:
+    except (OSError, ValueError, sqlite3.Error, subprocess.SubprocessError, EOFError, KeyError, TypeError) as error:
         sys.exit("Brainery stopped: " + privacy.mask(str(error)))

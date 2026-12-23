@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlsplit
 from brainery import ask, imports, inside, root
 from brainery.privacy import mask, sensitive
 from brainery.hooks import LIMIT
+from brainery.hooks.context import LIMIT as DOCUMENT_LIMIT
 from brainery.hooks.base import base
 from brainery.hooks.route import branches, matches
 from brainery.setup import digest, LOCAL, MANAGED, MANIFEST, SHARED, read_json, settings
@@ -47,8 +48,8 @@ def doctor():
         except (OSError, UnicodeError):
             note("Skipped unreadable file brain/" + name)
             continue
-        if not text.strip() or len(text) + len(name) + 64 > LIMIT:
-            detail = f"Keep brain/{name} nonempty and under {LIMIT - 80} characters"
+        if not text.strip() or len(text) + len(name) + 64 > DOCUMENT_LIMIT:
+            detail = f"Keep brain/{name} nonempty and under {DOCUMENT_LIMIT - 80} characters"
             if problem("brain/" + name, detail):
                 errors.append(detail)
     defaults = base({})
@@ -177,24 +178,22 @@ def triggers():
 
 
 def git_files():
-    """Include staged blobs even when the working copy has already been cleaned."""
-    def git(*args):
-        return subprocess.run(["git", "-C", str(root()), *args], check=True,
-                              capture_output=True, timeout=15).stdout
+    """Read all staged text in a single local Git process, including cleaned files."""
     try:
-        top = Path(os.fsdecode(git("rev-parse", "--show-toplevel").strip())).resolve()
-        if top != root() and top not in root().parents:
-            return
-        for raw in git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ".").split(b"\0"):
-            if raw:
-                yield os.fsdecode(raw), None
-        for raw in git("diff", "--cached", "--name-only", "--relative", "--diff-filter=ACMR", "-z", "--", ".").split(b"\0"):
-            if raw:
-                name = os.fsdecode(raw)
-                yield name, git("show", ":./" + name)
+        result = subprocess.run(["git", "-C", str(root()), "grep", "--cached", "--no-color",
+                                 "-I", "-z", "-e", "^", "--", "."], capture_output=True, timeout=30)
+        if result.returncode not in (0, 1):
+            raise OSError
+        blobs = {}
+        for row in result.stdout.split(b"\n"):
+            name, sep, line = row.partition(b"\0")
+            if sep:
+                blobs.setdefault(os.fsdecode(name), bytearray()).extend(line + b"\n")
+        for name, data in blobs.items():
+            yield name, bytes(data)
     except (OSError, subprocess.SubprocessError):
-        if inside(".git").exists():
-            note("Could not read the Git file list. Check it before publishing.")
+        if any((p / ".git").exists() for p in [root(), *root().parents]):
+            raise ValueError("Could not check staged files. Check Git before sharing.")
 
 
 def secrets():
@@ -207,7 +206,7 @@ def secrets():
         for file in files:
             p = Path(folder) / file
             name = p.relative_to(root()).as_posix()
-            if file.lower().startswith(".env") or name.startswith(("brain/", "knowledge/")) or file.lower().endswith(".md"):
+            if not p.is_symlink():
                 paths[name] = None
     staged = []
     for name, data in git_files():
@@ -220,7 +219,7 @@ def secrets():
             flagged.add(name)
             continue
         if "private" in (p.lower() for p in Path(name).parts):
-            note("Private path in Git. Keep it local. " + name)
+            flagged.add(name)
             continue
         try:
             if data is None:
@@ -234,12 +233,21 @@ def secrets():
                 continue
             if b"\0" in data[:4096]:
                 continue
-            if sensitive(data.decode("utf-8-sig")):
+            if name == LOCAL:
+                import json
+                for group in read_json(inside(MANIFEST)).get("hooks", {}).values():
+                    for hook in group["hooks"]:
+                        for part in (hook["command"], hook["args"][0]):
+                            data = data.replace(json.dumps(part, ensure_ascii=False).encode(), b'""')
+            if sensitive(data.decode("utf-8-sig", "replace")):
                 flagged.add(name)
         except (OSError, ValueError, UnicodeError):
             note("Skipped unreadable file " + name)
-    failures = [name for name in sorted(flagged) if problem(name, "Possible secret or .env file in " + name)]
-    return not failures, ("Review " + ", ".join(failures)) if failures else "Local and publishable files checked"
+    if flagged:
+        return False, "Review possible credentials or private files in " + ", ".join(sorted(flagged))
+    return True, "Local and staged files checked"
+
+
 def main():
     failed = False
     for label, test in (("doctor", doctor), ("links", links), ("parents", parents),

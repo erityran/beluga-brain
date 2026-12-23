@@ -9,24 +9,24 @@ import re
 from urllib.parse import quote
 from uuid import uuid4
 
-from brainery import inside
+from brainery import inside, markers
 
 START = "<!-- brainery:begin -->"
 END = "<!-- brainery:end -->"
 
 
-def maintain(write=False):
+def maintain(write=False, brief=False):
     folder = inside("brain/Threads")
     if not folder.is_dir():
         return []
     manifest = inside(".brainery/manifest.json")
-    if manifest.exists() and "brain/Threads.md" not in json.loads(manifest.read_bytes()).get("starters", {}):
-        return []
+    owned = manifest.exists() and "brain/Threads.md" in json.loads(manifest.read_bytes()).get("starters", {})
     lines, warnings = [], []
     for area in sorted(folder.glob("*.md")):
         if area.is_symlink():
             continue
         topics = []
+        start = len(warnings)
         try:
             text = mask(area.read_text(encoding="utf-8-sig"))
         except (OSError, UnicodeError):
@@ -42,19 +42,22 @@ def maintain(write=False):
                 warnings.append(f"Shorten the topic in {area.name}: {match[1][:80]}")
             if re.search(r"\(done\b|next:\s*none\b", line, re.I):
                 warnings.append(f"Review completed topic in {area.name}: {match[1][:80]}")
+        if brief and len(warnings) > start:
+            warnings[start:] = [f"{len(warnings)-start} warnings. Example: {warnings[start]}"]
         if topics:
             # Hand-written indexes drifted. Derive one entry per area instead.
             more = f" (+{len(topics) - 1})" if len(topics) > 1 else ""
             lines.append(f"- {topics[0][:110]}{more} [area](Threads/{quote(area.name)})")
     path = inside("brain/Threads.md")
+    if not owned and (manifest.exists() or path.exists()):
+        return warnings
     old = path.read_bytes().decode("utf-8") if path.exists() else ""
     newline = "\r\n" if "\r\n" in old else "\n"
     section = newline.join([START, *lines, END])
     if not old:
         new = "# Threads" + newline * 2 + section + newline
-    elif old.count(START) == old.count(END) == 1 and old.index(START) < old.index(END):
-        left, right = old.split(START)
-        body, tail = right.split(END)
+    elif pair := markers(old.encode()):
+        left, body, tail = (part.decode() for part in pair)
         if any(line.strip() and not re.fullmatch(r"- .* \[area\]\(Threads/[^)]+\.md\)", line)
                for line in body.splitlines()):
             # An agent may have added a topic directly to the index. Do not erase it.

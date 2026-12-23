@@ -3,7 +3,9 @@
 import json
 
 from brainery import inside, root
-from brainery.hooks import LIMIT, location
+from brainery.hooks import location
+
+LIMIT = 1800
 
 
 def document(name):
@@ -30,7 +32,7 @@ def context(data):
             text = f"Check word: {word}\n" + text
         from brainery.hooks.threads import maintain
         try:
-            warnings = maintain(write=True)
+            warnings = maintain(write=True, brief=True)
             if warnings:
                 text += "\n" + "\n".join(warnings)
         except (OSError, ValueError):
@@ -39,9 +41,9 @@ def context(data):
         from brainery.undo import expire
         try:
             expire()
-        except OSError:
+        except (OSError, ValueError, TypeError, AttributeError):
             text += "\nNOTE Could not clear old answer copies."
         tail = startup()
         if tail:
-            text = text[:LIMIT - len(tail) - 1] + "\n" + tail
-    return text
+            text = text[:max(0, 2700 - len(tail) - 1)] + "\n" + tail
+    return text[:2700]

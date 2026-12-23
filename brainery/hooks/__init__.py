@@ -33,6 +33,12 @@ def tool_file(data):
         return path
 
 
+def chat_id(data):
+    key = data.get("session_id")
+    if isinstance(key, str) and key:
+        return hashlib.sha256(key.encode("utf-8", "replace")).hexdigest()[:12]
+
+
 @contextmanager
 def session(data, kind):
     # Never use an untrusted chat or agent identifier as a filename.
@@ -68,7 +74,12 @@ def handle(raw, event, callback):
             return None
         text = callback(data)
         if text:
-            return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": mask(text)[:LIMIT]}}
+            text = mask(text)[:LIMIT]
+            if event == "SessionStart":
+                text = text[:{"context": 2700, "rules": 1800, "base": 950}.get(callback.__name__, 950)]
+                if callback.__name__ == "context":
+                    text = (f"PY = {sys.executable}\nUndo ID = {chat_id(data) or 'unavailable'}\n" + text)[:3000]
+            return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}
     except (OSError, ValueError, TypeError, KeyError, RuntimeError):
         # Bad JSON, stale files, broken links and invalid paths must leave chat usable.
         return None

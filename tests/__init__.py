@@ -13,7 +13,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 class Vault(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix=".vault-test-", dir=REPO)
+        temp = tempfile.TemporaryDirectory(prefix="br-")
         self.addCleanup(temp.cleanup)
         self.base = Path(temp.name).resolve()
         self.root = self.base / "work"

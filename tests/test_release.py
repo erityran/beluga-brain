@@ -14,7 +14,8 @@ from datetime import date, timedelta
 from unittest.mock import patch
 
 from brainery import ask, check, imports, privacy, setup, undo
-from brainery.hooks import session
+from brainery.hooks import session, chat_id
+from brainery.hooks.parent import parent
 from brainery.hooks.context import context
 from brainery.hooks.daily import prompt_tip, startup
 from brainery.hooks.remind import remind
@@ -136,7 +137,9 @@ class Release(Vault):
         self.put("brain/old.md", "Parolam fiction")
         with patch("brainery.check.git_files", return_value=[("src/app.py", b"DB_PASSWORD=fiction")]), \
                 redirect_stdout(io.StringIO()) as out:
-            self.assertTrue(check.secrets()[0])
+            ok, detail = check.secrets()
+            self.assertFalse(ok)
+            print(detail)
         for path in (".env", "old.md", "src/app.py"):
             self.assertIn(path, out.getvalue())
         self.assertNotIn("fiction", out.getvalue())
@@ -226,7 +229,7 @@ class Release(Vault):
         self.put(path, self.text(path) + "My own line")
         self.command("apply")
         self.assertIn("My own line", self.text(path))
-        self.assertIn(sys.executable, self.text("AGENTS.md"))
+        self.assertNotIn(sys.executable, self.text("AGENTS.md"))
         self.assertTrue((self.root / setup.LOCAL).exists())
 
     def test_update_refreshes_blocks_and_replaces_only_its_candidates(self):
@@ -300,18 +303,21 @@ class Release(Vault):
         self.assertFalse(list(self.root.rglob("__pycache__")))
 
     def test_automatic_answer_edit_new_and_resume(self):
+        self.put(setup.MANIFEST, setup.encode({"starters": {"brain/Threads.md": "test"}}))
         p = self.put("brain/Threads/work.md", "- **First**")
         data = {"session_id": "sample", "prompt": "write a note"}
         route(data)
-        remind(dict(data, tool_name="Edit", tool_input={"file_path": str(p)}))
-        p.write_bytes(b"- **Second**")
-        remind(dict(data, tool_name="Write", tool_input={"file_path": "new.md"}))
-        self.put("new.md", "draft")
+        for name, body, kind in [(str(p), b"- **Second**", "Edit"), ("new.md", b"draft", "Write")]:
+            event = dict(data, tool_name=kind, tool_input={"file_path": name}, tool_use_id=kind)
+            remind(event)
+            self.put(name, body)
+            parent(event)
         maintain(True)
         batch = undo.records()[-1]["batch"]
         self.assertEqual(undo.Batch.resume(batch).id, batch)
-        self.cli("-B", "-m", "brainery.undo", "last")
+        self.cli("-B", "-m", "brainery.undo", "last", "--chat", chat_id(data))
         self.assertEqual(p.read_bytes(), b"- **First**")
+        maintain(True)
         self.assertIn("First", self.text("brain/Threads.md"))
         self.assertFalse((self.root / "new.md").exists())
 
@@ -319,7 +325,8 @@ class Release(Vault):
         self.put("file", b"old")
         for label in ("answer", "manual"):
             b = undo.Batch(label)
-            b.edit("file")
+            with b.edit("file"):
+                self.put("file", "new")
             folder = undo.storage(b.id)
             old = time.time() - 15 * 86400
             os.utime(folder, (old, old))
@@ -395,12 +402,14 @@ class Release(Vault):
         data = {"session_id": "two", "prompt": "edit"}
         for text in ("second", "third"):
             route(data)
-            remind(dict(data, tool_name="Edit", tool_input={"file_path": str(p)}))
+            event = dict(data, tool_name="Edit", tool_use_id=text, tool_input={"file_path": str(p)})
+            remind(event)
             self.put("a.txt", text)
+            parent(event)
         with redirect_stdout(io.StringIO()):
-            self.assertEqual(undo.last(), 0)
+            self.assertEqual(undo.last(chat=chat_id(data)), 0)
             self.assertEqual(self.text("a.txt"), "second")
-            self.assertEqual(undo.last(), 0)
+            self.assertEqual(undo.last(chat=chat_id(data)), 0)
             self.assertEqual(self.text("a.txt"), "first")
             batch = undo.Batch("move")
             batch.move("a.txt", "archive/group/a.txt")

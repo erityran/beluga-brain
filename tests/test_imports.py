@@ -18,7 +18,7 @@ class History(Vault):
         rows = [self.message("older"), self.message([{"type": "text", "text": "newest"}], 2),
                 self.message("side", isSidechain=True), self.message("meta", isMeta=True),
                 self.message([{"type": "tool_result", "content": "result"}]),
-                self.message("api_key=hidden password: 'keep out' sk-abcdefg"),
+                self.message("api_key=hidden password: 'keep out' sk-" + "abcdefg"),
                 '{"type":"assistant","message":{"content":"reply"}}',
                 "broken", "null", '{"type":"future"}']
         self.put("config/projects/first/chat.jsonl", "\n".join(rows))

@@ -35,8 +35,8 @@ class UndoCases(Vault):
         self.original = self.snapshot()
 
     def edit(self, name, value=b"changed"):
-        self.batch.edit(name)
-        undo.native(self.root / name).write_bytes(value)
+        with self.batch.edit(name):
+            undo.native(self.root / name).write_bytes(value)
 
     def new(self, name):
         self.batch.new(self.put(name, b"created"))
@@ -105,8 +105,9 @@ class UndoCases(Vault):
 
     def test_folder_move(self):
         self.start(**{"a/b": b"x", "a/c/d": b"y"})
-        self.batch.move("a", "z/a")
-        self.check()
+        with self.assertRaises(ValueError):
+            self.batch.move("a", "z/a")
+        self.assertEqual(self.snapshot(), self.original)
 
     def test_move_over_file(self):
         self.start(a=b"1", b=b"2")
@@ -169,15 +170,14 @@ class UndoCases(Vault):
 
     def test_edit_delete(self):
         self.start(a=b"1")
-        self.batch.edit("a")
-        (self.root / "a").unlink()
+        with self.batch.edit("a"):
+            (self.root / "a").unlink()
         self.check()
 
     def test_missing_parent(self):
         self.start(**{"s/a": b"1", "s/b": b"2"})
-        self.batch.edit("s/a")
-        self.batch.edit("s/b")
-        shutil.rmtree(self.root / "s")
+        with self.batch.edit("s/a"), self.batch.edit("s/b"):
+            shutil.rmtree(self.root / "s")
         self.check()
 
     def test_prepend(self):
@@ -200,12 +200,10 @@ class UndoCases(Vault):
     def test_read_only(self):
         self.start(a=b"1")
         path = self.root / "a"
+        self.edit("a", b"2")
         path.chmod(0o444)
-        self.batch.edit("a")
-        path.chmod(0o666)
-        path.write_bytes(b"2")
-        path.chmod(0o444)
-        self.check()
+        self.reverse(expected=2)
+        self.assertEqual(path.read_bytes(), b"2")
         self.assertFalse(path.stat().st_mode & stat.S_IWRITE)
 
     def test_many_files(self):
@@ -228,7 +226,9 @@ class UndoCases(Vault):
         self.start(a=b"1")
         self.edit("a")
         self.put("a", "manual")
-        self.check()
+        self.reverse(expected=2)
+        self.assertEqual((self.root / "a").read_bytes(), b"manual")
+        self.reverse(force="a")
         saved = undo.records()[-1]["recovery"]
         self.assertEqual((undo.storage(self.batch.id) / saved).read_bytes(), b"manual")
 
@@ -321,13 +321,15 @@ class UndoCases(Vault):
         self.start(a=b"1")
         self.edit("a")
         later = undo.Batch("later")
-        later.edit("a")
-        self.assertIn(later.id, self.reverse(dry_run=True))
+        with later.edit("a"):
+            self.put("a", "new")
+        self.assertIn(later.id, self.reverse(expected=2, dry_run=True))
 
     def test_reject_escape(self):
         for path in ("../outside", self.base / "outside", ".brainery/ledger.jsonl", "."):
             with self.subTest(path=path), self.assertRaises(ValueError):
-                self.batch.edit(path)
+                with self.batch.edit(path):
+                    self.fail("unsafe path")
 
     def test_cli(self):
         self.start(a=b"1")
