@@ -8,6 +8,7 @@
 - A first topic with a date now becomes a reminder. Before, two live installs kept the date only as text.
 - Lines from the person's own notes say “your note” instead of “my guess”. A plain update no longer asks which line to keep.
 - Two more daily tips: which effort to use, and two free apps that go well with Brainery.
+- On Windows a Git Bash path such as `/c/Users/me/Ali's notes` lands in the right folder.
 - The plan leaves out zeros for a new folder. The proof question comes in the person's language.
 
 ## 0.4.0

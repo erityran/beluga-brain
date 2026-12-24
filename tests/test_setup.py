@@ -4,7 +4,9 @@ import os
 import shutil
 import subprocess
 import sys
+import unittest
 from contextlib import redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
 
 from brainery import ask, check, setup, undo
@@ -40,6 +42,13 @@ class Setup(Vault):
         for name, value in record["files"].items():
             self.assertEqual(setup.digest((self.root / name).read_bytes()), value)
         self.assertNotIn(json.loads((self.root / setup.CHECK).read_bytes())["word"], out)
+
+    @unittest.skipUnless(os.name == "nt", "Windows only")
+    def test_git_bash_path(self):
+        # Git Bash did not translate a path with an apostrophe: the whole brain landed in C:\\c\\Users.
+        self.assertEqual(setup.folder("/c/Users/me/Ali's notes"), Path("C:/Users/me/Ali's notes"))
+        self.assertEqual(setup.folder("/d"), Path("D:/"))
+        self.assertEqual(setup.folder("//server/share"), Path("//server/share"))
 
     def test_all_changed(self):
         answers = ["Français", "2", "🌱", "3", "3", "2", "2", "Draft", "yes", "next week", "2,3,4", "1"]

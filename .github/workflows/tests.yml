@@ -26,3 +26,27 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -B -m unittest
+      - name: A stranger's first hour, with the real commands
+        shell: bash
+        run: |
+          set -eu
+          PY="$(python -c 'import sys; print(sys.executable)')"
+          D="$RUNNER_TEMP/Ali's 🌱 notes"
+          "$PY" -B brainery/setup.py detect --target "$D"
+          printf '%s' '{"language":"Türkçe","name":"Deniz","use":"Study","topic":"İstatistik sınavı","due":"2099-01-14"}' > "$RUNNER_TEMP/answers.json"
+          "$PY" -B brainery/setup.py plan --target "$D" --answers-json - < "$RUNNER_TEMP/answers.json"
+          "$PY" -B brainery/setup.py apply --target "$D" --answers-json - < "$RUNNER_TEMP/answers.json"
+          mkdir "$RUNNER_TEMP/old notes"
+          echo "Danışmanım taslakları salı günü istiyor." > "$RUNNER_TEMP/old notes/bir.md"
+          cd "$D"
+          grep -q "2099-01-14 İstatistik sınavı" brain/Journal.md
+          "$PY" -B -m brainery.ask sınavım ne zaman | grep -q "İstatistik"
+          "$PY" -B -m brainery.setup import count --source notes --path "$RUNNER_TEMP/old notes"
+          for part in context rules base; do
+            echo '{"session_id":"one","source":"startup"}' | "$PY" -B brainery/hooks/run.py $part --brainery > "$RUNNER_TEMP/$part.txt"
+          done
+          grep -q "Deniz" "$RUNNER_TEMP/context.txt"
+          "$PY" -B -m brainery.check
+          "$PY" -B -m brainery.setup remove --yes
+          test ! -e AGENTS.md
+          grep -q "İstatistik" brain/Threads/study.md

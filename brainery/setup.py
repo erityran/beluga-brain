@@ -282,6 +282,13 @@ def ask(prompt):
     return "" if answer.casefold() in ("ok", "skip", "later", "i don't know") else answer
 
 
+def folder(text):
+    """Git Bash leaves /c/Users/... as it is when the path holds an apostrophe. Windows would read C:\\c\\Users."""
+    if os.name == "nt" and re.match(r"/[A-Za-z](/|$)", text):
+        text = text[1] + ":" + (text[2:] or "/")
+    return Path(text)
+
+
 def valid_day(value):
     try:
         return date.fromisoformat(value).isoformat() == value
@@ -443,7 +450,7 @@ def main(argv=None):
     parser.add_argument("command", nargs="?", choices=["detect", "plan", "apply", "doctor", "import",
                                                        "update", "remove", "retention", "repair"])
     parser.add_argument("action_arg", nargs="?")
-    parser.add_argument("--target", type=Path, default=Path.cwd())
+    parser.add_argument("--target", type=folder, default=Path.cwd())
     parser.add_argument("--answers-json", choices=["-"])
     parser.add_argument("--due", default="", help="date of the topic, YYYY-MM-DD")
     parser.add_argument("--build-index", action="store_true")
@@ -456,7 +463,7 @@ def main(argv=None):
         parser.add_argument("--" + key, default=options[0],
                             choices=options if key in ("use", "action") else None)
     parser.add_argument("--source", choices=["claude", "chatgpt", "notes"], default="claude")
-    parser.add_argument("--path", type=Path)
+    parser.add_argument("--path", type=folder)
     parser.add_argument("--select", default="")
     parser.add_argument("--encoding", choices=["utf-8-sig", "cp1254"], default="utf-8-sig")
     parser.add_argument("--cap", type=int, default=imports.CAP)
