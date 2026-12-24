@@ -133,4 +133,4 @@ For full setup, leave `.brainery/check.json` unread. Never simulate startup. Ask
 
 ## 9. Give it time
 
-Offer just the first tip in the proof chat. If the question was in another language and no tip arrived, use `PY -B -m brainery.hooks.daily proof`. Later chats get at most one a day. Stop at ten or whenever asked. See [the ten tips](brainery/tips.md).
+Offer just the first tip in the proof chat. If the question was in another language and no tip arrived, use `PY -B -m brainery.hooks.daily proof`. Later chats get at most one a day. Stop when they run out or whenever asked. See [the tips](brainery/tips.md).

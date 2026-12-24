@@ -65,7 +65,7 @@ In a Git project, use a separate folder if you can. Otherwise setup adds local e
 
 - [The index](template/knowledge/index.md) points to your notes. Existing folders get a short map. Decisions go in `knowledge/decisions/`. Steps with dates go in `brain/Journal.md`. Start a line with YYYY-MM-DD. Put `[x]` before the date or `Done` or `Bitti` right after it to finish.
 - Your background and preferences live in `brain/Core.md` and `brain/Rules.md`. Personal rules win except for [B1](brainery/rules-base.md). Add a line such as `Off: B4` to turn off one of the other defaults.
-- [Add a rule](template/brain/Rules/README.md) using words you type. [The guide](brainery/guide.md) covers more languages, search, undo, privacy, updates and removal. [The ten tips](brainery/tips.md) arrive one at a time. Say “no more tips” to stop them.
+- [Add a rule](template/brain/Rules/README.md) using words you type. [The guide](brainery/guide.md) covers more languages, search, undo, privacy, updates and removal. [Small tips](brainery/tips.md) arrive one at a time. Say “no more tips” to stop them.
 - The [examples](examples/knowledge/index.md) stay in the release. Other local agents can follow [AGENTS.md](template/AGENTS.md) by hand. Only an agent running the configured hooks gets automatic context and copies.
 
 ## Old notes and chats
