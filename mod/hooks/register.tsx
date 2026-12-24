@@ -7,15 +7,15 @@ import { BOARD, BUSY, earlier, LANGUAGE } from './own'
 import { svg, WIDE } from './picture'
 
 const EMPTY: Kept = { cacheAt: null, removed: 0, compacts: 0, asks: false }
-const limits = atom({ plugin: 'brainery-band', key: 'limits' } as const, [] as Limit[])
-const tokens = atom({ plugin: 'brainery-band', key: 'tokens' } as const, 0)
-const kept = atom({ plugin: 'brainery-band', key: 'kept' } as const, EMPTY)
-const status = atom({ plugin: 'brainery-band', key: 'status' } as const, 'idle' as 'busy' | 'waiting' | 'idle')
-const isExtraBusy = atom({ plugin: 'brainery-band', key: 'isExtraBusy' } as const, false)
+const limits = atom({ plugin: 'beluga', key: 'limits' } as const, [] as Limit[])
+const tokens = atom({ plugin: 'beluga', key: 'tokens' } as const, 0)
+const kept = atom({ plugin: 'beluga', key: 'kept' } as const, EMPTY)
+const status = atom({ plugin: 'beluga', key: 'status' } as const, 'idle' as 'busy' | 'waiting' | 'idle')
+const isExtraBusy = atom({ plugin: 'beluga', key: 'isExtraBusy' } as const, false)
 // True once the place beside the message box had room: the row above the prompt then stays away.
-const isBeside = atom({ plugin: 'brainery-band', key: 'isBeside' } as const, false)
+const isBeside = atom({ plugin: 'beluga', key: 'isBeside' } as const, false)
 // Counts half minutes, so the minutes of the cache are drawn again.
-const tick = atom({ plugin: 'brainery-band', key: 'tick' } as const, 0)
+const tick = atom({ plugin: 'beluga', key: 'tick' } as const, 0)
 
 const TEXTS = {
   en: {
@@ -206,7 +206,7 @@ export const register: Register = (on, options) => {
       <Box flexDirection="row" flexWrap="wrap" alignItems="center" width="100%">
         <Box key="mascot" marginRight={2}>
           {Svg
-            ? <Svg key={v.name} source={svg(v)} alt={v.name} width={48} height={32} isInteractive />
+            ? <Svg key={v.name} source={svg(v)} alt={v.name} width={52} height={40} isInteractive />
             : <Text color={v.asks ? 'warning' : 'claude'}>{v.asks ? '(?)' : v.isWorking ? '(o_o)' : '(-_-)'}</Text>}
         </Box>
         {v.lines.map((line, i) => (

@@ -1,45 +1,55 @@
 import type { ClientModule } from 'claude-code'
 
-import { boxes, HIGH, picture, WIDE } from './picture'
+import { roundOf } from './mascot'
+import { halves, HIGH, strips, WIDE } from './picture'
 
 // The mascot and a few short lines in the free space beside the message box.
 export type Part = { text: string; color: string }
 type Props = { lines: Part[][]; isWorking: boolean; asks: boolean; hasBoard: boolean; isTerminal: boolean }
 
-const Beside: ClientModule<Props, { tick: number }> = (props, surface) => {
+const FRAME = 0.12
+// What the clock needs of the last drawing.
+let mood = { pace: 1, step: 0.1, phase: 0 }
+
+const Beside: ClientModule<Props, { phase: number }> = (props, surface) => {
   const { Box, Text } = surface.elements
+  if (surface.state === undefined) surface.setState({ phase: 0 })
+  // The next picture follows the one on screen: asleep it breathes slowly and is drawn less often.
+  const phase = surface.state?.phase ?? 0
+  const pace = props.isWorking || props.asks ? 1 : 3
+  mood = { pace, step: (FRAME * pace * 2 * Math.PI) / roundOf(props), phase }
   if (surface.state === undefined) {
-    let tick = 0
-    surface.every(450, () => {
-      tick += 1
-      if (surface.isWindowFocused && !surface.isMotionReduced) surface.setState({ tick })
+    let n = 0
+    surface.every(FRAME * 1000, () => {
+      n += 1
+      if (n % mood.pace === 0 && surface.isWindowFocused && !surface.isMotionReduced) surface.setState({ phase: (mood.phase + mood.step) % (2 * Math.PI) })
     })
-    surface.setState({ tick })
   }
   // The board is the last line.
   surface.onPointer(e => {
-    if (e.type === 'up' && props.hasBoard && e.x > WIDE && e.y === HIGH / 2 - 1) surface.post({ type: 'board' })
+    if (e.type === 'up' && props.hasBoard && e.x > WIDE && e.y === HIGH - 1) surface.post({ type: 'board' })
   })
-  const grid = picture(props, surface.state?.tick ?? 0)
-  const rows = HIGH / 2
   const mascot = props.isTerminal
-    ? Array.from({ length: rows }, (_, y) => (
+    ? halves(props, phase).reduce<(string | null)[][][]>((rows, row, i) => {
+      if (i % 2 === 0) rows.push([row])
+      else rows[rows.length - 1]?.push(row)
+      return rows
+    }, []).map(([top = [], low = []], y) => (
       <Box key={`r${y}`} flexDirection="row">
-        {Array.from({ length: WIDE }, (_, x) => {
-          const top = grid[y * 2]?.[x] ?? null
-          const low = grid[y * 2 + 1]?.[x] ?? null
-          return top === null && low === null
+        {top.map((a, x) => {
+          const b = low[x] ?? null
+          return a === null && b === null
             ? <Text key={`c${x}`}> </Text>
-            : <Text key={`c${x}`} color={top ?? low ?? undefined} backgroundColor={top !== null && low !== null ? low : undefined}>{top === null ? '▄' : '▀'}</Text>
+            : <Text key={`c${x}`} color={a ?? b ?? undefined} backgroundColor={a !== null && b !== null ? b : undefined}>{a === null ? '▄' : '▀'}</Text>
         })}
       </Box>
     ))
-    : boxes(grid).map(b => (
-      <Box key={`${b.x}-${b.y}`} position="absolute" left={b.x} top={b.y / 2} width={b.w} height={0.5} backgroundColor={b.color} />
+    : strips(props, phase).map((s, i) => (
+      <Box key={`s${i}`} position="absolute" left={s.left} top={s.top} width={s.width} height={s.height} backgroundColor={s.color} />
     ))
   return (
     <Box flexDirection="row" alignItems="flex-end">
-      <Box key="mascot" width={WIDE} height={rows} flexDirection="column">{mascot}</Box>
+      <Box key="mascot" width={WIDE} height={HIGH} flexDirection="column">{mascot}</Box>
       <Box key="lines" flexDirection="column" marginLeft={1}>
         {props.lines.map((line, i) => (
           <Box key={`l${i}`} flexDirection="row">{line.map((p, j) => <Text key={`p${j}`} color={p.color}>{p.text}</Text>)}</Box>

@@ -1,7 +1,7 @@
 {
-  "name": "brainery-band",
-  "version": "0.2.0",
-  "description": "Beside the prompt: how warm the cache is, how much this chat holds, how the week is going, and a dolphin that shows when it works, sleeps or waits for you.",
+  "name": "beluga",
+  "version": "0.3.0",
+  "description": "Beside the prompt: how warm the cache is, how much this chat holds, how the week is going, and a beluga that shows when it works, sleeps or waits for you.",
   "license": "MIT",
   "types": "./types/index.d.ts",
   "userConfig": {

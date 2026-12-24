@@ -1,10 +1,11 @@
 import { expect, test } from 'claude-code/testing'
 
-import { picture, svg } from './picture'
+import { shapes } from './mascot'
+import { strips, svg } from './picture'
 import { paceOf, waitsForPerson } from './register'
 
 const NOW = Date.UTC(2027, 2, 3, 12)
-const BAND = { plugin: 'brainery-band', component: 'AbovePrompt', surface: 'desktop', props: { hasSurvey: false } } as const
+const BAND = { plugin: 'beluga', component: 'AbovePrompt', surface: 'desktop', props: { hasSurvey: false } } as const
 const DAY = 86_400_000
 
 const engine = (on: any, store: Record<string, unknown> = {}, rateLimits: unknown[] = []) => {
@@ -83,13 +84,18 @@ test('the pace compares use with the part of the week that has passed', () => {
   expect(paceOf(10, reset(1.4), NOW)).toBe(-70)
 })
 
-test('the question mark is drawn only while it waits, and the eye closes only in sleep', () => {
-  const has = (isWorking: boolean, asks: boolean, color: string) => picture({ isWorking, asks }, 0).flat().includes(color)
-  expect(has(false, true, '#FACC15')).toBe(true)
-  expect(has(true, false, '#FACC15')).toBe(false)
-  const eye = (isWorking: boolean) => picture({ isWorking, asks: false }, 3).flat().filter(c => c === '#1F1F1F').length
-  expect(eye(true) > eye(false)).toBe(true)
-  expect(svg({ isWorking: true, asks: false }).startsWith('<svg')).toBe(true)
+test('the question mark is drawn only while it waits, and every movement ends where it began', () => {
+  const moods = [{ isWorking: true, asks: false }, { isWorking: false, asks: true }, { isWorking: false, asks: false }]
+  expect(moods.map(m => strips(m, 1).some(s => s.color === '#FACC15'))).toEqual([false, true, false])
+  for (const m of moods) {
+    expect(JSON.stringify(shapes(m, 0).slice(0, 7).map(s => s.points[0]?.map(v => v.toFixed(3))))).toBe(JSON.stringify(shapes(m, 2 * Math.PI - 1e-9).slice(0, 7).map(s => s.points[0]?.map(v => v.toFixed(3)))))
+    for (let phase = 0; phase < 6.28; phase += 0.4) {
+      const all = strips(m, phase)
+      expect(all.length < 500).toBe(true)
+      expect(all.every(s => s.top > -0.2 && s.top + s.height < 6.1 && s.left > -0.3 && s.left + s.width < 18.3)).toBe(true)
+    }
+    expect(svg(m).length < 80_000).toBe(true)
+  }
 })
 
 test('with room beside the message box the row above stays away', async ($, on) => {
@@ -97,11 +103,11 @@ test('with room beside the message box the row above stays away', async ($, on) 
   await start($)
   const props = { maxColumns: 60, floatRows: 20, floatColumns: 100, isWorking: false, view: { kind: 'main' } }
   for (const surface of ['desktop', 'terminal']) {
-    const beside = await $.ui.mount({ plugin: 'brainery-band', component: 'BesidePrompt', surface, props } as never)
+    const beside = await $.ui.mount({ plugin: 'beluga', component: 'BesidePrompt', surface, props } as never)
     expect(await beside.find({ type: 'Text', text: /60m/, in: 'beside' } as never)).toBeDefined()
     await beside.unmount()
   }
-  const narrow = await $.ui.mount({ plugin: 'brainery-band', component: 'BesidePrompt', surface: 'desktop', props: { ...props, maxColumns: 10 } } as never)
+  const narrow = await $.ui.mount({ plugin: 'beluga', component: 'BesidePrompt', surface: 'desktop', props: { ...props, maxColumns: 10 } } as never)
   expect(await narrow.find({ type: 'Client' } as never)).toBeUndefined()
   await narrow.unmount()
 })

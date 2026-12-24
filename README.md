@@ -78,23 +78,23 @@ Ask to import a notes folder, Claude Code terminal chats or a ChatGPT export. Co
 
 Say “update my brain” or “remove Brainery”. Check the preview. Updates refresh marked blocks and leave a .new suggestion when a release changes something you edited. Removal preserves your notes and edits. It leaves recovery data in `.brainery/` and `.brainery-removed/` and prints a restore command. Keep these folders private. They can contain a search index, old settings and copies of deleted text. Check exclusions before using Git.
 
-## A dolphin beside your prompt (optional)
+## A beluga beside your prompt (optional)
 
-![The dolphin working, waiting for you and asleep](mod/states.png)
+![The beluga swimming, waiting for you and asleep](mod/beluga.svg)
 
 A small add-on for Claude Code. It sits in the free space beside the message box. In a narrow window it becomes one row above it.
 
 - **Cache.** For about an hour after an answer Claude Code can reuse what it already read, so your next message costs less. The minutes count down.
 - **Context.** Everything this chat has held, with the parts Claude Code compacted since you installed the add-on.
 - **Week.** How much of your weekly limit is used. `+10` means you are 10 points ahead of an even pace, `−10` means you have 10 in hand.
-- **The dolphin.** It swims while something runs and sleeps when nothing is open. A question mark over its head means the chat still waits for you, so don't archive it yet. It guesses this from the last lines of the answer.
+- **The beluga.** It swims while something runs and sleeps when nothing is open. A question mark over its head means the chat still waits for you, so don't archive it yet. It guesses this from the last lines of the answer.
 
-Not a dolphin person? Ask your agent for a cat, a robot or anything else. The mascot is a few lines of letters, one for each pixel.
+Not a beluga person? Ask your agent for a cat, a robot or anything else. The mascot lives in one small file.
 
 In a terminal chat type
 
 ```text
-/plugin install brainery-band --marketplace erityran/brainery
+/plugin install beluga --marketplace erityran/brainery
 ```
 
 In the desktop app press + next to the prompt, then Plugins, Add marketplace with `erityran/brainery`, then Add plugin. English and Turkish are built in. With an API key set the cache time to 5 minutes. The add-on is new, sends nothing anywhere and uses no model. Brainery works without it.
