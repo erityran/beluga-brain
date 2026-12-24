@@ -18,8 +18,8 @@ READER = re.compile(r"(^|[;&|(\n]\s*)(cat|sed -n|head|tail|less|more|type|bat|jq
 
 
 def folder(data):
-    state = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or ".") / ".brainery"
-    return (state if state.is_dir() else Path(tempfile.gettempdir()) / "brainery") / "outputs"
+    state = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or ".") / ".beluga"
+    return (state if state.is_dir() else Path(tempfile.gettempdir()) / "beluga") / "outputs"
 
 
 def shorten(text, path):

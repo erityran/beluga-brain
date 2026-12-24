@@ -1,4 +1,4 @@
-"""Install or maintain a Brainery folder with a standard-library Python."""
+"""Install or maintain a Beluga Brain folder with a standard-library Python."""
 
 import argparse
 import hashlib
@@ -19,14 +19,14 @@ if __package__ in (None, ""):
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(SOURCE))
 
-from brainery import imports, inside, root, undo, privacy
-from brainery.triggers import CASES
+from beluga import imports, inside, root, undo, privacy
+from beluga.triggers import CASES
 
-MANIFEST = ".brainery/manifest.json"
-CHECK = ".brainery/check.json"
+MANIFEST = ".beluga/manifest.json"
+CHECK = ".beluga/check.json"
 LOCAL = ".claude/settings.local.json"
 SHARED = ".claude/settings.json"
-AGENT_FILES = (".claude/agents/lean.md", ".claude/skills/brainery/SKILL.md")
+AGENT_FILES = (".claude/agents/lean.md", ".claude/skills/beluga/SKILL.md")
 PACKAGE = """
 __init__.py ask.py undo.py setup.py check.py imports.py triggers.py privacy.py tips.md hooks/daily.py maintenance.py
 hooks/__init__.py hooks/context.py hooks/base.py hooks/parent.py hooks/remind.py
@@ -34,8 +34,8 @@ hooks/route.py hooks/rules.py hooks/run.py hooks/threads.py
 dictionary.tr-en.txt rules-base.md guide.md VERSION
 """.split()
 BRANCHES = set(CASES) - {"general", "backlog"}
-MANAGED = sorted(["brainery/" + p for p in PACKAGE] +
-                 [f"brainery/rules/{name}.md" for name in BRANCHES] + list(AGENT_FILES))
+MANAGED = sorted(["beluga/" + p for p in PACKAGE] +
+                 [f"beluga/rules/{name}.md" for name in BRANCHES] + list(AGENT_FILES))
 STARTERS = """
 brain/Core.md brain/Rules.md brain/Rules/README.md brain/Threads.md
 brain/Threads/general.md brain/Threads/backlog.md brain/Journal.md
@@ -123,7 +123,7 @@ def settings(path):
 
 
 def commands():
-    script = str(root() / "brainery/hooks/run.py")
+    script = str(root() / "beluga/hooks/run.py")
     for event, matcher, handlers in (
         ("SessionStart", "", ["context", "rules", "base"]),
         ("UserPromptSubmit", "", ["route"]),
@@ -131,7 +131,7 @@ def commands():
         ("PostToolUse", "Write|Edit", ["parent"]),
     ):
         group = {"hooks": [{"type": "command", "command": sys.executable,
-                            "args": [script, handler, "--brainery"]} for handler in handlers]}
+                            "args": [script, handler, "--beluga"]} for handler in handlers]}
         if matcher:
             group["matcher"] = matcher
         yield event, group
@@ -204,7 +204,7 @@ class Changes:
         changed = len(self.files) - added + len(self.moves)
         untouched = 0
         for folder, dirs, files in os.walk(root()):
-            dirs[:] = [d for d in dirs if d not in (".git", ".brainery", ".brainery-removed", "private")
+            dirs[:] = [d for d in dirs if d not in (".git", ".beluga", ".beluga-removed", "private")
                        and not imports.linked(Path(folder) / d)]
             untouched += sum((Path(folder) / f).relative_to(root()).as_posix() not in self.files
                              and (Path(folder) / f).relative_to(root()).as_posix() not in self.moves
@@ -267,7 +267,7 @@ class Changes:
 
 
 def prepare(action, answers=None, light=False):
-    from brainery.maintenance import plan
+    from beluga.maintenance import plan
     return plan(action, answers, light)
 
 
@@ -334,7 +334,7 @@ def retain(days, yes):
         raise ValueError("Changing user settings requires a separate --yes.")
     path = imports.config() / "settings.json"
     obj = read_json(path)
-    record = inside(".brainery/retention.json")
+    record = inside(".beluga/retention.json")
     key = "cleanupPeriodDays"
     if days == "restore":
         saved = read_json(record)
@@ -385,7 +385,7 @@ def save_items(items, selection):
     text = existing(index) or b"# Knowledge\n"
     if link not in text:
         changes.write(index, text + b"\n" + link)
-    from brainery.maintenance import repository
+    from beluga.maintenance import repository
     repository(changes)
     changes.commit("import")
 
@@ -468,11 +468,11 @@ def main(argv=None):
     parser.add_argument("--encoding", choices=["utf-8-sig", "cp1254"], default="utf-8-sig")
     parser.add_argument("--cap", type=int, default=imports.CAP)
     args = parser.parse_args(argv)
-    os.environ["BRAINERY_ROOT"] = str(args.target.resolve())
+    os.environ["BELUGA_ROOT"] = str(args.target.resolve())
     action = args.command
     check_path()
     if action == "repair":
-        from brainery.maintenance import repair
+        from beluga.maintenance import repair
         repair(args.yes and not args.dry_run)
         return
     if action == "import":
@@ -488,7 +488,7 @@ def main(argv=None):
     if action == "retention":
         return retain(args.action_arg or "", args.yes)
     if action == "doctor":
-        from brainery.check import doctor
+        from beluga.check import doctor
         ok, message = doctor()
         print("OK" if ok else "FAIL", privacy.mask(message))
         return int(not ok)
@@ -505,7 +505,7 @@ def main(argv=None):
         except ValueError as error:
             if not isinstance(error.__cause__, json.JSONDecodeError):
                 raise
-            from brainery.maintenance import repair
+            from beluga.maintenance import repair
             repair(False)
             if ask("Keep a copy, repair and continue? [y/N]").lower() not in ("yes", "y"):
                 print("Nothing was changed.")
@@ -544,16 +544,16 @@ def main(argv=None):
             return
     batch_id = changes.commit(action)
     if action == "remove" and batch_id:
-        from brainery.maintenance import restore_help
+        from beluga.maintenance import restore_help
         restore_help(changes, batch_id)
     if action == "apply":
         if args.build_index and not args.light:
-            from brainery.ask import main as index
+            from beluga.ask import main as index
             index(["--refresh"])
         print("Notes ready. Run full setup later to add the engine." if args.light else PROOF)
         for source_name in ([] if args.light else answers.get("sources", [])):
             material(source_name)
-    if action == "remove" and inside(".brainery/retention.json").exists():
+    if action == "remove" and inside(".beluga/retention.json").exists():
         print("To restore previous chat retention separately, run retention restore --yes from the release.")
 
 
@@ -563,4 +563,4 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (OSError, ValueError, sqlite3.Error, subprocess.SubprocessError, EOFError, KeyError, TypeError) as error:
-        sys.exit("Brainery stopped: " + privacy.mask(str(error)))
+        sys.exit("Beluga Brain stopped: " + privacy.mask(str(error)))

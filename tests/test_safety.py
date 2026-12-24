@@ -11,13 +11,13 @@ from contextlib import redirect_stdout
 from datetime import date, timedelta
 from unittest.mock import patch
 
-from brainery import ask, check, imports, privacy, setup, undo
-from brainery.hooks import chat_id, handle
-from brainery.hooks.daily import startup
-from brainery.hooks.parent import parent
-from brainery.hooks.remind import remind
-from brainery.hooks.route import branches, matches, route
-from brainery.hooks.run import HANDLERS
+from beluga import ask, check, imports, privacy, setup, undo
+from beluga.hooks import chat_id, handle
+from beluga.hooks.daily import startup
+from beluga.hooks.parent import parent
+from beluga.hooks.remind import remind
+from beluga.hooks.route import branches, matches, route
+from beluga.hooks.run import HANDLERS
 from tests import REPO, Vault
 
 
@@ -136,8 +136,8 @@ class Safety(Vault):
         self.assertTrue(all((self.root / n).exists() for n in ("missing", "failed", "wrong")))
 
     def test_unowned_thread_example_and_open_fence(self):
-        from brainery.hooks.threads import maintain
-        old = b"<!-- brainery:begin -->\n- keep [area](Threads/test.md)\n<!-- brainery:end -->\n"
+        from beluga.hooks.threads import maintain
+        old = b"<!-- beluga:begin -->\n- keep [area](Threads/test.md)\n<!-- beluga:end -->\n"
         path = self.put("brain/Threads.md", old)
         self.put("brain/Threads/test.md", "- **Open** work")
         maintain(True)
@@ -147,7 +147,7 @@ class Safety(Vault):
         self.assertIn("Unclosed code fence", self.command("plan"))
 
     def test_markers_and_mixed_endings(self):
-        markers = b"<!-- brainery:begin -->\r\nexample\r\n<!-- brainery:end -->"
+        markers = b"<!-- beluga:begin -->\r\nexample\r\n<!-- beluga:end -->"
         originals = {"AGENTS.md": b"~~~html\r\n" + markers + b"\r\n~~~\r\n",
                      "CLAUDE.md": markers, "knowledge/index.md": b"inline " + markers,
                      setup.LOCAL: b'\xef\xbb\xbf{\r\n "unknown":42\r\n}\r\n', ".gitignore": b"existing\r\n"}
@@ -181,7 +181,7 @@ class Safety(Vault):
         path = self.put("knowledge/index.md", raw + b"\r\nHandwritten")
         before = path.read_bytes()
         self.command("apply", "--build-index")
-        self.assertTrue((self.root / ".brainery/search.db").is_file())
+        self.assertTrue((self.root / ".beluga/search.db").is_file())
         self.assertEqual(path.read_bytes().count(b"# Knowledge"), 1)
         self.assertEqual(path.read_bytes().count(b"(setup-check.md)"), 1)
         self.command("remove", "--yes")
@@ -202,7 +202,7 @@ class Safety(Vault):
         # Two live installs kept "exam on 14 January" only as topic text, so no chat ever reminded of it.
         def install(due):
             answers = {"language": "Türkçe", "use": "Study", "topic": "İstatistik sınavı", "due": due}
-            return self.cli("-B", "brainery/setup.py", "apply", "--target", str(self.root), "--answers-json", "-",
+            return self.cli("-B", "beluga/setup.py", "apply", "--target", str(self.root), "--answers-json", "-",
                             raw=json.dumps(answers).encode())
         for wrong in ("2027-02-31", "14 Ocak 2027", "20270114", 5):
             with self.subTest(wrong=wrong), self.assertRaises(subprocess.CalledProcessError):
@@ -217,7 +217,7 @@ class Safety(Vault):
     def test_aggregate_startup_and_local_identifiers(self):
         self.put("brain/Core.md", "a" * 10000)
         self.put("brain/Rules.md", "b" * 10000)
-        self.put("brainery/rules-base.md", (REPO / "brainery/rules-base.md").read_bytes())
+        self.put("beluga/rules-base.md", (REPO / "beluga/rules-base.md").read_bytes())
         self.put("brain/Threads/show.md", ("- **Example** " + "word " * 64 + "\n") * 150
                  + "- **Open** work\n" * 400)
         data = {"session_id": "synthetic"}
@@ -331,7 +331,7 @@ class Safety(Vault):
         self.assertIn("projects/tracked.md", plan)
         self.assertEqual((self.base / ".git/info/exclude").read_bytes(), before)
         original_run = subprocess.run
-        with patch("brainery.maintenance.subprocess.run") as run:
+        with patch("beluga.maintenance.subprocess.run") as run:
             def fake(args, **kwargs):
                 if "config" in args:
                     return subprocess.CompletedProcess(args, 0, b"remote.example.url local")
@@ -342,7 +342,7 @@ class Safety(Vault):
         self.assertNotIn(sys.executable.encode(), (self.root / "AGENTS.md").read_bytes())
         for folder in ("brain", "knowledge/private", "knowledge", "projects", "archive", "sources/raw", "sources/clean"):
             self.put(folder + "/mine.txt", "keep")
-        self.put(".brainery/search.db", "private")
+        self.put(".beluga/search.db", "private")
         self.put("code.txt", "DB_PASSWORD=" + "hidden")
         git("add", "-A")
         self.put("code.txt", "clean")
@@ -366,5 +366,5 @@ class Safety(Vault):
         git("add", "-A")
         staged = git("ls-files")
         self.assertIn(b"brain/Core.md", staged)
-        for name in (b".brainery/", b"knowledge/private/", setup.LOCAL.encode()):
+        for name in (b".beluga/", b"knowledge/private/", setup.LOCAL.encode()):
             self.assertNotIn(name, staged)

@@ -6,7 +6,7 @@ from contextlib import redirect_stdout
 from pathlib import PurePosixPath
 from unittest.mock import patch
 
-from brainery import imports, setup, undo
+from beluga import imports, setup, undo
 from tests import Vault
 
 
@@ -130,4 +130,4 @@ class History(Vault):
         result = run("extract")
         self.assertIn("fresh text", result)
         self.assertIn("shortened", result)
-        self.assertFalse((self.root / ".brainery").exists())
+        self.assertFalse((self.root / ".beluga").exists())

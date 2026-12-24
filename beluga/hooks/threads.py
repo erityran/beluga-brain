@@ -4,22 +4,22 @@ import argparse
 import os
 import json
 import sys
-from brainery.privacy import mask
+from beluga.privacy import mask
 import re
 from urllib.parse import quote
 from uuid import uuid4
 
-from brainery import inside, markers
+from beluga import inside, markers
 
-START = "<!-- brainery:begin -->"
-END = "<!-- brainery:end -->"
+START = "<!-- beluga:begin -->"
+END = "<!-- beluga:end -->"
 
 
 def maintain(write=False, brief=False):
     folder = inside("brain/Threads")
     if not folder.is_dir():
         return []
-    manifest = inside(".brainery/manifest.json")
+    manifest = inside(".beluga/manifest.json")
     owned = manifest.exists() and "brain/Threads.md" in json.loads(manifest.read_bytes()).get("starters", {})
     lines, warnings = [], []
     for area in sorted(folder.glob("*.md")):

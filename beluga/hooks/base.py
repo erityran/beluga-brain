@@ -2,8 +2,8 @@
 
 import re
 
-from brainery import inside, root
-from brainery.hooks import location
+from beluga import inside, root
+from beluga.hooks import location
 
 
 def base(data):
@@ -14,7 +14,7 @@ def base(data):
     except (OSError, UnicodeError):
         personal = ""
     off = set(re.findall(r"(?im)^[ \t]*Off:[ \t]*B([2-9])[ \t]*$", personal))
-    text = inside("brainery/rules-base.md").read_text(encoding="utf-8-sig")
+    text = inside("beluga/rules-base.md").read_text(encoding="utf-8-sig")
     lines = [line for line in text.splitlines()
              if not (line.startswith("B") and line[1:2] in off and line[2:3] == ".")]
-    return "[brainery/rules-base.md]\n" + "\n".join(lines)
+    return "[beluga/rules-base.md]\n" + "\n".join(lines)

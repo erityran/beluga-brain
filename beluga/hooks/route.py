@@ -5,8 +5,8 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from brainery import inside, root
-from brainery.hooks import LIMIT, location, session
+from beluga import inside, root
+from beluga.hooks import LIMIT, location, session
 
 AUTO = re.compile(r"<task-notification>|\[SYSTEM NOTIFICATION|<agent-message\b[^>]*>\s*\[Subagent", re.I)
 REMINDER = re.compile(r"<system-reminder>.*?(?:</system-reminder>|\Z)", re.S | re.I)
@@ -26,7 +26,7 @@ class Branch:
 
 def branches():
     result = {}
-    for area in ("brainery/rules", "brain/Rules", "brain/Threads"):
+    for area in ("beluga/rules", "brain/Rules", "brain/Threads"):
         folder = inside(area)
         for path in sorted(folder.rglob("*.md")):
             rel = path.relative_to(folder)
@@ -114,8 +114,8 @@ def route(data):
     prompt = data.get("prompt")
     if not isinstance(prompt, str) or not prompt.strip() or AUTO.search(prompt[:1500]) or not location(data):
         return
-    from brainery.hooks.daily import prompt_tip
-    from brainery.undo import discard, locked
+    from beluga.hooks.daily import prompt_tip
+    from beluga.undo import discard, locked
     with locked(), session(data, "answer") as answer:
         discard(answer)
     tip = prompt_tip(prompt)

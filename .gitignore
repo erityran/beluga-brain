@@ -1,12 +1,12 @@
 __pycache__/
 *.py[cod]
 .venv/
-.brainery/
+.beluga/
 .vault-test-*/
 vault/
 .claude/settings.local.json
 .DS_Store
 Thumbs.db
-.brainery-removed/
+.beluga-removed/
 knowledge/private/
 template/knowledge/private/

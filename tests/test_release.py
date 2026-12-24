@@ -13,14 +13,14 @@ from contextlib import redirect_stdout
 from datetime import date, timedelta
 from unittest.mock import patch
 
-from brainery import ask, check, imports, privacy, setup, undo
-from brainery.hooks import session, chat_id
-from brainery.hooks.parent import parent
-from brainery.hooks.context import context
-from brainery.hooks.daily import prompt_tip, startup
-from brainery.hooks.remind import remind
-from brainery.hooks.route import branches, matches, route
-from brainery.hooks.threads import maintain
+from beluga import ask, check, imports, privacy, setup, undo
+from beluga.hooks import session, chat_id
+from beluga.hooks.parent import parent
+from beluga.hooks.context import context
+from beluga.hooks.daily import prompt_tip, startup
+from beluga.hooks.remind import remind
+from beluga.hooks.route import branches, matches, route
+from beluga.hooks.threads import maintain
 from tests import REPO, Vault
 
 
@@ -135,7 +135,7 @@ class Release(Vault):
     def test_check_git_staged_and_personal_env(self):
         self.put("brain/.env", "value")
         self.put("brain/old.md", "Parolam fiction")
-        with patch("brainery.check.git_files", return_value=[("src/app.py", b"DB_PASSWORD=fiction")]), \
+        with patch("beluga.check.git_files", return_value=[("src/app.py", b"DB_PASSWORD=fiction")]), \
                 redirect_stdout(io.StringIO()) as out:
             ok, detail = check.secrets()
             self.assertFalse(ok)
@@ -144,7 +144,7 @@ class Release(Vault):
             self.assertIn(path, out.getvalue())
         self.assertNotIn("fiction", out.getvalue())
         self.put(setup.MANIFEST, setup.encode({"starters": {"brain/old.md": "hash"}}))
-        with redirect_stdout(io.StringIO()), patch("brainery.check.git_files", return_value=[]):
+        with redirect_stdout(io.StringIO()), patch("beluga.check.git_files", return_value=[]):
             self.assertFalse(check.secrets()[0])
 
     def test_path_guard_precedes_all_writes(self):
@@ -157,7 +157,7 @@ class Release(Vault):
     def test_state_and_failed_replace(self):
         with session({"session_id": "a"*1000}, "routing") as data:
             data["ok"] = True
-        path = next((self.root / ".brainery/hooks").iterdir())
+        path = next((self.root / ".beluga/hooks").iterdir())
         self.assertLess(len(path.name), 35)
         with patch("os.replace", side_effect=OSError):
             with session({"session_id": "other"}, "routing"):
@@ -168,15 +168,15 @@ class Release(Vault):
         self.assertFalse(list(self.root.rglob("*.tmp")))
 
     def test_branch_languages_and_wrong_loads(self):
-        shutil.copytree(REPO / "brainery/rules", self.root / "brainery/rules")
+        shutil.copytree(REPO / "beluga/rules", self.root / "beluga/rules")
         catalog = branches()
         examples = {"writing": "geri al", "checking": "sonucu kontrol et ve testleri çalıştır",
                     "finding": "bir notu bul", "helpers": "yardımcı ajan kullan", "parallel": "paralel sohbet",
                     "rule-upkeep": "yeni bir kural ekle", "user-steps": "giriş yap",
                     "problems": "bu sorun hâlâ çözülmedi"}
         for name, prompt in examples.items():
-            self.assertTrue(matches(prompt, catalog).get("brainery/rules/" + name + ".md"), prompt)
-        self.assertTrue(matches("I decided to drop it", catalog)["brainery/rules/writing.md"])
+            self.assertTrue(matches(prompt, catalog).get("beluga/rules/" + name + ".md"), prompt)
+        self.assertTrue(matches("I decided to drop it", catalog)["beluga/rules/writing.md"])
         for prompt in ("help me revise the probability rules for my exam", "I need permission from my professor"):
             self.assertFalse(matches(prompt, catalog))
         self.put("brain/Rules/bill.md", "Trigger: iade, fatura")
@@ -222,7 +222,7 @@ class Release(Vault):
 
     def test_light_upgrade_and_language(self):
         self.command("apply", "--light", "--language", "Türkçe", "--topic", "Taslak")
-        self.assertFalse((self.root / "brainery").exists())
+        self.assertFalse((self.root / "beluga").exists())
         self.assertFalse((self.root / setup.LOCAL).exists())
         path = "brain/Threads/general.md"
         self.assertIn("Açık", self.text(path))
@@ -235,13 +235,13 @@ class Release(Vault):
     def test_update_refreshes_blocks_and_replaces_only_its_candidates(self):
         self.put("AGENTS.md", "original")
         self.command("apply")
-        name = "brainery/guide.md"
+        name = "beluga/guide.md"
         self.put(name, "my guide")
         self.command("update", "--yes")
         self.assertFalse((self.root / (name + ".new")).exists())
         release = self.base / "version"
         shutil.copytree(REPO / "template", release / "template")
-        shutil.copytree(REPO / "brainery", release / "brainery")
+        shutil.copytree(REPO / "beluga", release / "beluga")
         with patch.object(setup, "SOURCE", release):
             for v in ("one", "two"):
                 (release / name).write_bytes(v.encode())
@@ -269,23 +269,23 @@ class Release(Vault):
         original = snapshot()
         self.command("apply")
         self.assertIn("../own", self.text("knowledge/index.md"))
-        self.put("brainery/__pycache__/ask.cpython-313.pyc", b"old")
+        self.put("beluga/__pycache__/ask.cpython-313.pyc", b"old")
         out = self.command("remove", "--yes")
         after = snapshot()
         self.assertEqual(original, {p: after[p] for p in original})
-        for path in ("brainery", ".claude/agents", ".claude/skills", "knowledge/private"):
+        for path in ("beluga", ".claude/agents", ".claude/skills", "knowledge/private"):
             self.assertFalse((self.root / path).exists(), path)
         command = out.split("Restore with ")[1].splitlines()[0]
         args = [a.replace("''", "'") for a in re.findall("'((?:''|[^'])*)'", command)] if os.name == "nt" else shlex.split(command)
         result = subprocess.run(args, cwd=self.base, capture_output=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue((self.root / setup.MANIFEST).is_file())
-        self.assertTrue((self.root / "brainery/ask.py").is_file())
+        self.assertTrue((self.root / "beluga/ask.py").is_file())
 
     def test_remove_empty_shells(self):
         self.command("apply")
         self.command("remove", "--yes")
-        for p in (setup.LOCAL, ".claude", "CLAUDE.md", "AGENTS.md", ".gitignore", "brainery"):
+        for p in (setup.LOCAL, ".claude", "CLAUDE.md", "AGENTS.md", ".gitignore", "beluga"):
             self.assertFalse((self.root / p).exists(), p)
 
     def test_clear_resume_no_bytecode(self):
@@ -295,11 +295,11 @@ class Release(Vault):
         env.pop("PYTHONDONTWRITEBYTECODE", None)
         for source in ("clear", "resume"):
             for hook in config["hooks"]["SessionStart"][0]["hooks"]:
-                marker = self.root / (".brainery/startup-" + hook["args"][1] + ".json")
+                marker = self.root / (".beluga/startup-" + hook["args"][1] + ".json")
                 marker.unlink(missing_ok=True)
                 self.cli(*hook["args"], raw=json.dumps({"source": source}).encode(), cwd=self.root, env=env)
                 self.assertTrue(marker.exists())
-        self.cli("-m", "brainery.undo", "list", cwd=self.root, env=env)
+        self.cli("-m", "beluga.undo", "list", cwd=self.root, env=env)
         self.assertFalse(list(self.root.rglob("__pycache__")))
 
     def test_automatic_answer_edit_new_and_resume(self):
@@ -315,7 +315,7 @@ class Release(Vault):
         maintain(True)
         batch = undo.records()[-1]["batch"]
         self.assertEqual(undo.Batch.resume(batch).id, batch)
-        self.cli("-B", "-m", "brainery.undo", "last", "--chat", chat_id(data))
+        self.cli("-B", "-m", "beluga.undo", "last", "--chat", chat_id(data))
         self.assertEqual(p.read_bytes(), b"- **First**")
         maintain(True)
         self.assertIn("First", self.text("brain/Threads.md"))
@@ -344,24 +344,24 @@ class Release(Vault):
             self.assertNotIn(line, text)
         self.put("brain/Threads/work.md", "- **Item** Open\n" * 10)
         self.assertEqual(len(startup().splitlines()), 5)
-        self.put("brainery/tips.md", (REPO / "brainery/tips.md").read_bytes())
+        self.put("beluga/tips.md", (REPO / "beluga/tips.md").read_bytes())
         self.assertIn("Just talk", prompt_tip("what is the check word?"))
         self.assertFalse(prompt_tip("check word"))
         self.assertNotIn("Try asking", startup())
         prompt_tip("no more tips")
-        self.assertTrue(json.loads(self.text(".brainery/tips.json"))["off"])
+        self.assertTrue(json.loads(self.text(".beluga/tips.json"))["off"])
 
     def test_turkish_long_topic_utf8_console(self):
         self.put("brain/Threads/work.md", "- **İş** " + "ö" * 320)
-        text = self.cli("-B", "-m", "brainery.hooks.threads", env=dict(os.environ, PYTHONIOENCODING="cp1252"))
+        text = self.cli("-B", "-m", "beluga.hooks.threads", env=dict(os.environ, PYTHONIOENCODING="cp1252"))
         self.assertIn("İş", text)
 
     def test_clean_installed_git_tree_and_changed_code(self):
         self.command("apply")
         paths = [(p, None) for p in setup.MANAGED]
-        with patch("brainery.check.git_files", return_value=paths):
+        with patch("beluga.check.git_files", return_value=paths):
             self.assertTrue(check.secrets()[0])
-        with patch("brainery.check.git_files", return_value=[("brainery/ask.py", b"DB_PASSWORD=fiction")]):
+        with patch("beluga.check.git_files", return_value=[("beluga/ask.py", b"DB_PASSWORD=fiction")]):
             self.assertFalse(check.secrets()[0])
 
     def test_manually_changed_block_has_a_suggestion(self):
@@ -370,7 +370,7 @@ class Release(Vault):
         self.put(name, self.text(name).replace("# Working", "# Local changes to working"))
         release = self.base / "edited"
         shutil.copytree(REPO / "template", release / "template")
-        shutil.copytree(REPO / "brainery", release / "brainery")
+        shutil.copytree(REPO / "beluga", release / "beluga")
         (release / "template" / name).write_text("New instructions", encoding="utf-8")
         with patch.object(setup, "SOURCE", release):
             self.command("update", "--yes")
@@ -417,14 +417,14 @@ class Release(Vault):
             self.assertFalse((self.root / "archive/group").exists())
 
     def test_hook_masks_before_returning_context(self):
-        from brainery.hooks import handle
+        from beluga.hooks import handle
         self.put("brain/Core.md", "Şifrem: fiction")
         reply = handle(b"{}", "SessionStart", context)
         self.assertNotIn("fiction", json.dumps(reply))
 
     def test_every_tip_at_most_one_each_day(self):
-        self.put("brainery/tips.md", (REPO / "brainery/tips.md").read_bytes())
-        with patch("brainery.hooks.daily.date") as clock:
+        self.put("beluga/tips.md", (REPO / "beluga/tips.md").read_bytes())
+        with patch("beluga.hooks.daily.date") as clock:
             clock.today.return_value = date.today()
             self.assertIn("1. Just", prompt_tip("check word"))
             for i in range(1, 13):

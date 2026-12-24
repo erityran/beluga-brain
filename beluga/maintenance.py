@@ -15,14 +15,14 @@ from pathlib import Path
 from urllib.parse import quote
 from uuid import uuid4
 
-from brainery import inside, root, privacy, undo
-from brainery import setup as api
+from beluga import inside, root, privacy, undo
+from beluga import setup as api
 
 INDEX = "knowledge/index.md"
-BEGIN = b"<!-- brainery:begin -->"
-END = b"<!-- brainery:end -->"
+BEGIN = b"<!-- beluga:begin -->"
+END = b"<!-- beluga:end -->"
 IGNORE = {"knowledge/.gitignore": ["/private/"],
-          ".gitignore": [".brainery/", ".brainery-removed/", ".claude/settings.local.json",
+          ".gitignore": [".beluga/", ".beluga-removed/", ".claude/settings.local.json",
                          "__pycache__/", "*.py[cod]"]}
 TURKISH = {"study": "Ders", "work": "İş", "personal-projects": "Kişisel projeler",
            "home": "Ev", "general": "Genel"}
@@ -88,12 +88,12 @@ def validate(answers):
 
 
 def folder_map():
-    from brainery.ask import SKIP
+    from beluga.ask import SKIP
     if not root().is_dir():
         return []
     lines = []
     for p in sorted(root().iterdir()):
-        if (p.name.startswith(".") or p.name.lower() in SKIP | {"brainery", "brain", "knowledge",
+        if (p.name.startswith(".") or p.name.lower() in SKIP | {"beluga", "brain", "knowledge",
                 "projects", "archive", "sources", "agents.md", "claude.md"} or api.imports.linked(p)
                 or privacy.sensitive(p.name) or any(c in p.name for c in "[]\r\n")):
             continue
@@ -246,7 +246,7 @@ def block(changes, record, name, content, remove):
     before = api.existing(name)
     old = before or b""
     blocks = record.setdefault("blocks", {})
-    from brainery import markers
+    from beluga import markers
     pair = markers(old)
     last = blocks.get(name)
     if BEGIN in old or END in old:
@@ -300,8 +300,8 @@ def configure(changes, record, remove):
     for group in previous.values():
         for hook in group["hooks"]:
             args = hook.get("args", [])
-            if (len(args) != 3 or args[-1] != "--brainery" or
-                    Path(args[0]).parts[-3:] != ("brainery", "hooks", "run.py")):
+            if (len(args) != 3 or args[-1] != "--beluga" or
+                    Path(args[0]).parts[-3:] != ("beluga", "hooks", "run.py")):
                 raise ValueError("Unrecognized hook in the installation record.")
     hooks = api.configure(local, previous, remove)
     data = api.encode(local)
@@ -323,7 +323,7 @@ def engine(changes, record, remove):
         actual = api.digest(old) if old is not None else None
         if remove:
             if old is not None and actual == files.get(name):
-                dest = f".brainery-removed/{date.today()}/{name}"
+                dest = f".beluga-removed/{date.today()}/{name}"
                 if inside(dest).exists():
                     dest += "." + uuid4().hex[:8]
                 changes.moves[name] = dest
@@ -368,7 +368,7 @@ def cleanup(changes, record):
     for name in record.get("dirs", []):
         if name in allowed_dirs():
             changes.cleanup.append(name)
-    for folder in ("brainery", "brainery/hooks"):
+    for folder in ("beluga", "beluga/hooks"):
         cache = inside(folder + "/__pycache__")
         if folder not in record.get("dirs", []) or not cache.is_dir() or cache.is_symlink():
             continue
@@ -387,11 +387,11 @@ def cleanup(changes, record):
         changes.write(api.CHECK, None)
     changes.write(api.MANIFEST, None)
     # Keep a self-contained restore entry point even if installed code was edited.
-    recovery = ".brainery-removed/" + uuid4().hex[:8] + "/brainery/"
+    recovery = ".beluga-removed/" + uuid4().hex[:8] + "/beluga/"
     for module in ("undo.py", "__init__.py", "privacy.py"):
-        changes.write(recovery + module, api.source("brainery/" + module))
+        changes.write(recovery + module, api.source("beluga/" + module))
     changes.restore = recovery + "undo.py"
-    changes.messages.append("Keep personal notes, edited files and private recovery data in .brainery/ and .brainery-removed/.")
+    changes.messages.append("Keep personal notes, edited files and private recovery data in .beluga/ and .beluga-removed/.")
 
 
 def restore_help(changes, batch):
@@ -483,14 +483,14 @@ def repository(changes, share=False):
     changes.messages.append("Git work tree " + ("with a remote." if remote else "without a remote.") +
                             " Prefer a folder outside this project.")
     personal = ["brain/", "knowledge/", "projects/", "archive/", "sources/"]
-    private = [".brainery/", ".brainery-removed/", api.LOCAL, api.LOCAL + ".broken",
+    private = [".beluga/", ".beluga-removed/", api.LOCAL, api.LOCAL + ".broken",
                api.SHARED + ".broken", "knowledge/private/"]
     names = private + personal
     tracked = git("ls-files", "-z", "--", *[":(literal)" + prefix + n for n in names])
     unsafe = False
     for name in tracked.rstrip(b"\0").split(b"\0"):
         if name:
-            if os.fsdecode(name)[len(prefix):].startswith((".brainery/", ".brainery-removed/", api.LOCAL)):
+            if os.fsdecode(name)[len(prefix):].startswith((".beluga/", ".beluga-removed/", api.LOCAL)):
                 unsafe = True
             changes.messages.append("Already tracked by Git. Exclusions cannot hide " + os.fsdecode(name))
     paths = private if share else names
@@ -555,6 +555,6 @@ def plan(action, answers, light):
         dirs = set(record.get("dirs", []))
         dirs.update(d for d in allowed_dirs() if not inside(d).exists() and
                     (d in changes.dirs or any(n.startswith(d + "/") for n in changes.files)))
-        record.update(dirs=sorted(dirs), light=light, version=api.source("brainery/VERSION").decode().strip())
+        record.update(dirs=sorted(dirs), light=light, version=api.source("beluga/VERSION").decode().strip())
         changes.write(api.MANIFEST, api.encode(record))
     return changes

@@ -2,8 +2,8 @@
 
 import json
 
-from brainery import inside, root
-from brainery.hooks import location
+from beluga import inside, root
+from beluga.hooks import location
 
 LIMIT = 1800
 
@@ -26,19 +26,19 @@ def context(data):
         return
     text = document("Core.md")
     if cwd == root():
-        proof = inside(".brainery/check.json")
+        proof = inside(".beluga/check.json")
         if proof.is_file():
             word = json.loads(proof.read_bytes())["word"]
             text = f"Check word: {word}\n" + text
-        from brainery.hooks.threads import maintain
+        from beluga.hooks.threads import maintain
         try:
             warnings = maintain(write=True, brief=True)
             if warnings:
                 text += "\n" + "\n".join(warnings)
         except (OSError, ValueError):
             text += "\nCheck the thread index manually."
-        from brainery.hooks.daily import startup
-        from brainery.undo import expire
+        from beluga.hooks.daily import startup
+        from beluga.undo import expire
         try:
             expire()
         except (OSError, ValueError, TypeError, AttributeError):

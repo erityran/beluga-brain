@@ -1,10 +1,10 @@
-# Brainery
+# Beluga Brain
 
-[![tests](https://github.com/erityran/brainery/actions/workflows/tests.yml/badge.svg)](https://github.com/erityran/brainery/actions/workflows/tests.yml)
+[![tests](https://github.com/erityran/beluga-brain/actions/workflows/tests.yml/badge.svg)](https://github.com/erityran/beluga-brain/actions/workflows/tests.yml)
 
 Not a second brain. The whole one.
 
-Every new chat with an AI can feel like meeting a stranger. You explain who you are, what you were doing and where you left off. Brainery was made to end that. It's a folder on your own computer where your agent keeps what it learns about you, your projects and your decisions. The next chat can pick up where you stopped.
+Every new chat with an AI can feel like meeting a stranger. You explain who you are, what you were doing and where you left off. Beluga Brain was made to end that. It's a folder on your own computer where your agent keeps what it learns about you, your projects and your decisions. The next chat can pick up where you stopped.
 
 - Plain notes you can read and change.
 - Search that finds a line in your language.
@@ -15,7 +15,7 @@ Every new chat with an AI can feel like meeting a stranger. You explain who you 
 
 Paste this one sentence into Claude Code.
 
-> Get Brainery from https://github.com/erityran/brainery in a separate folder, or use my local copy, and follow its SETUP.md with me.
+> Get Beluga Brain from https://github.com/erityran/beluga-brain in a separate folder, or use my local copy, and follow its SETUP.md with me.
 
 You need **Claude Code on this computer** and **Python 3.9 or newer** for the engine. Use a local session in the desktop app or terminal. A cloud session or web chat can't see your local folder. Want to skip Python? Start with plain notes and add the engine later.
 
@@ -29,18 +29,18 @@ Claude Code runs small local commands called hooks when it trusts the folder and
 
 **The agent decides what to write.** It has instructions to save useful facts, ask before replacing a conflicting fact and add search words after a miss. It can forget or misunderstand. Say “remember that”, “don't remember that” or “what was I working on?” Open the files to see what it kept.
 
-Brainery sends nothing over the network. What the agent reads in a chat can go to the AI company that runs it. Keep sensitive material out. Anyone with access to this folder may see old copies too.
+Beluga Brain sends nothing over the network. What the agent reads in a chat can go to the AI company that runs it. Keep sensitive material out. Anyone with access to this folder may see old copies too.
 
 ## Set up from a local copy
 
 If the download is unavailable, use an unpacked release you trust. Keep it separate from your notes. Follow [the setup conversation](SETUP.md) or run the terminal interview. No extra Python packages are needed. The engine uses SQLite FTS5.
 
-From the release folder try `py -3 -B brainery/setup.py detect --target "../my notes"` on Windows or `python3 -B brainery/setup.py detect --target "../my notes"` on macOS and Linux. Replace the destination with your folder. Keep its full path at 150 characters or less.
+From the release folder try `py -3 -B beluga/setup.py detect --target "../my notes"` on Windows or `python3 -B beluga/setup.py detect --target "../my notes"` on macOS and Linux. Replace the destination with your folder. Keep its full path at 150 characters or less.
 
 **PY means the full Python path printed by detect.** Replace PY with that quoted path in every example. In PowerShell put & before it. Setup keeps it in local settings. The next chat gets it at startup.
 
 ```text
-PY -B brainery/setup.py --target "../my notes"
+PY -B beluga/setup.py --target "../my notes"
 ```
 
 Enter and ok accept the displayed default. Check the preview. Ask for List for details. For a read-only preview use `plan` before `--target`. Add `--light` for notes alone. Rerun normal setup to add the engine, or after moving the folder or changing Python. It keeps your notes. Ask the agent to apply skipped answers separately.
@@ -50,14 +50,14 @@ Enter and ok accept the displayed default. Check the preview. Ask for List for d
 From the installed folder use the Python path from startup or `.claude/settings.local.json`.
 
 ```text
-PY -B -m brainery.check
-PY -B -m brainery.ask quartzpinewheel
-PY -B -m brainery.undo list
-PY -B -m brainery.undo last --chat CHAT --dry-run
-PY -B -m brainery.undo undo BATCH
+PY -B -m beluga.check
+PY -B -m beluga.ask quartzpinewheel
+PY -B -m beluga.undo list
+PY -B -m beluga.undo last --chat CHAT --dry-run
+PY -B -m beluga.undo undo BATCH
 ```
 
-With many notes, use `--build-index` on setup or run `PY -B -m brainery.ask --refresh` after a big import. The first build can take a few seconds. Search checks for changes on each question. Look for `knowledge/setup-check.md`. The check includes startup proof, links, parents, rules and possible secrets. It names unreadable files and skips them. Link problems in your own notes get a NOTE. Possible credentials make the check fail. Review any .env or possible exposure before sharing. Filters can miss secrets and flag harmless numbers.
+With many notes, use `--build-index` on setup or run `PY -B -m beluga.ask --refresh` after a big import. The first build can take a few seconds. Search checks for changes on each question. Look for `knowledge/setup-check.md`. The check includes startup proof, links, parents, rules and possible secrets. It names unreadable files and skips them. Link problems in your own notes get a NOTE. Possible credentials make the check fail. Review any .env or possible exposure before sharing. Filters can miss secrets and flag harmless numbers.
 
 Say “undo the last answer” to preview this chat's latest recorded changes. CHAT is the short undo ID from startup. With no ID, `last` lists three recent answers and changes nothing. Use the BATCH printed by the preview after you agree. A later edit stays in place. Ask about a skipped file before trying `--force FILE`. Automatic copies expire after 14 days. Files that look like credentials may have no copy. Keep your own backups.
 
@@ -66,8 +66,8 @@ In a Git project, use a separate folder if you can. Otherwise setup adds local e
 ## Find your way around
 
 - [The index](template/knowledge/index.md) points to your notes. Existing folders get a short map. Decisions go in `knowledge/decisions/`. Steps with dates go in `brain/Journal.md`. Start a line with YYYY-MM-DD. Put `[x]` before the date or `Done` or `Bitti` right after it to finish.
-- Your background and preferences live in `brain/Core.md` and `brain/Rules.md`. Personal rules win except for [B1](brainery/rules-base.md). Add a line such as `Off: B4` to turn off one of the other defaults.
-- [Add a rule](template/brain/Rules/README.md) using words you type. [The guide](brainery/guide.md) covers more languages, search, undo, privacy, updates and removal. [Small tips](brainery/tips.md) arrive one at a time. Say “no more tips” to stop them.
+- Your background and preferences live in `brain/Core.md` and `brain/Rules.md`. Personal rules win except for [B1](beluga/rules-base.md). Add a line such as `Off: B4` to turn off one of the other defaults.
+- [Add a rule](template/brain/Rules/README.md) using words you type. [The guide](beluga/guide.md) covers more languages, search, undo, privacy, updates and removal. [Small tips](beluga/tips.md) arrive one at a time. Say “no more tips” to stop them.
 - The [examples](examples/knowledge/index.md) stay in the release. Other local agents can follow [AGENTS.md](template/AGENTS.md) by hand. Only an agent running the configured hooks gets automatic context and copies.
 
 ## Old notes and chats
@@ -76,7 +76,7 @@ Ask to import a notes folder, Claude Code terminal chats or a ChatGPT export. Co
 
 ## Update or remove
 
-Say “update my brain” or “remove Brainery”. Check the preview. Updates refresh marked blocks and leave a .new suggestion when a release changes something you edited. Removal preserves your notes and edits. It leaves recovery data in `.brainery/` and `.brainery-removed/` and prints a restore command. Keep these folders private. They can contain a search index, old settings and copies of deleted text. Check exclusions before using Git.
+Say “update my brain” or “remove Beluga Brain”. Check the preview. Updates refresh marked blocks and leave a .new suggestion when a release changes something you edited. Removal preserves your notes and edits. It leaves recovery data in `.beluga/` and `.beluga-removed/` and prints a restore command. Keep these folders private. They can contain a search index, old settings and copies of deleted text. Check exclusions before using Git.
 
 ## A beluga beside your prompt (optional)
 
@@ -94,10 +94,10 @@ Not a beluga person? Ask your agent for a cat, a robot or anything else. The mas
 In a terminal chat type
 
 ```text
-/plugin install beluga --marketplace erityran/brainery
+/plugin install beluga --marketplace erityran/beluga-brain
 ```
 
-In the desktop app press + next to the prompt, then Plugins, Add marketplace with `erityran/brainery`, then Add plugin. English and Turkish are built in. With an API key set the cache time to 5 minutes. The add-on is new, sends nothing anywhere and uses no model. Brainery works without it.
+In the desktop app press + next to the prompt, then Plugins, Add marketplace with `erityran/beluga-brain`, then Add plugin. English and Turkish are built in. With an API key set the cache time to 5 minutes. The add-on is new, sends nothing anywhere and uses no model. Beluga Brain works without it.
 
 ## Experimental
 

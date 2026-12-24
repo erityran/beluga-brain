@@ -1,12 +1,12 @@
 """Remind the agent at write time, when opening guidance may be out of context."""
 
-from brainery.hooks import session, tool_file
+from beluga.hooks import session, tool_file
 
 
 def remind(data):
     if data.get("tool_name") not in ("Edit", "Write"):
         return
-    from brainery.undo import tool
+    from beluga.undo import tool
     try:
         warning = tool(data)
         if warning:

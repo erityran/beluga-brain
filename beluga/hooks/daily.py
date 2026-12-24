@@ -4,13 +4,13 @@ import json
 import re
 from datetime import date, timedelta
 
-from brainery import inside
-from brainery.privacy import mask
+from beluga import inside
+from beluga.privacy import mask
 
 
 def tip(first=False, stop=False):
-    path = inside(".brainery/tips.json")
-    source = inside("brainery/tips.md")
+    path = inside(".beluga/tips.json")
+    source = inside("beluga/tips.md")
     if not source.is_file():
         return ""
     try:

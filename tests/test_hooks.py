@@ -3,14 +3,14 @@ import os
 import shlex
 import shutil
 
-from brainery.hooks import LIMIT, handle
-from brainery.hooks.context import context
-from brainery.hooks.parent import parent
-from brainery.hooks.remind import remind
-from brainery.hooks.route import branches, matches, route
-from brainery.hooks.rules import rules
-from brainery.hooks.run import HANDLERS
-from brainery.hooks.threads import maintain
+from beluga.hooks import LIMIT, handle
+from beluga.hooks.context import context
+from beluga.hooks.parent import parent
+from beluga.hooks.remind import remind
+from beluga.hooks.route import branches, matches, route
+from beluga.hooks.rules import rules
+from beluga.hooks.run import HANDLERS
+from beluga.hooks.threads import maintain
 from tests import REPO, Vault
 
 NOTES = "brain/Rules/Notes.md"
@@ -23,7 +23,7 @@ class Hooks(Vault):
         super().setUp()
         shutil.copytree(REPO / "template", self.root, dirs_exist_ok=True)
         shutil.copytree(REPO / "examples", self.root, dirs_exist_ok=True)
-        self.put(".brainery/manifest.json", json.dumps({"starters": {"brain/Threads.md": "test"}}))
+        self.put(".beluga/manifest.json", json.dumps({"starters": {"brain/Threads.md": "test"}}))
         shutil.copyfile(self.root / "hooks.json", self.root / ".claude/settings.json")
 
     def test_trigger_messages(self):
@@ -88,7 +88,7 @@ class Hooks(Vault):
         self.assertIn("# Release checks", route(data))
         self.assertIn("Already loaded", route(data))
         self.assertIn("# Release checks", route(dict(data, session_id="other")))
-        self.assertFalse((self.root / ".brainery/unsafe.json").exists())
+        self.assertFalse((self.root / ".beluga/unsafe.json").exists())
 
     def test_priority_and_retry(self):
         for name in ("Large", "Small"):
@@ -152,8 +152,8 @@ class Hooks(Vault):
     def test_stray_topic_is_preserved(self):
         path = self.root / "brain/Threads.md"
         extra = "- **Draft** Keep this until the area is chosen."
-        original = path.read_bytes().replace(b"<!-- brainery:end -->",
-                                             extra.encode() + b"\n<!-- brainery:end -->")
+        original = path.read_bytes().replace(b"<!-- beluga:end -->",
+                                             extra.encode() + b"\n<!-- beluga:end -->")
         path.write_bytes(original)
         self.assertIn("handwritten", maintain(write=True)[-1])
         self.assertEqual(path.read_bytes(), original)
@@ -177,9 +177,9 @@ class Hooks(Vault):
                         self.assertLessEqual(len(output["additionalContext"]), LIMIT)
 
     def test_settings_commands_in_fresh_vault(self):
-        shutil.copytree(REPO / "brainery", self.root / "brainery")
+        shutil.copytree(REPO / "beluga", self.root / "beluga")
         env = os.environ.copy()
-        env.pop("BRAINERY_ROOT", None)
+        env.pop("BELUGA_ROOT", None)
         config = json.loads((self.root / ".claude/settings.json").read_text("utf-8"))
         self.put("knowledge/new.md", "# Missing link")
         seen = set()

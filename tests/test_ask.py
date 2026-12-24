@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, redirect_stdout
 from unittest.mock import patch
 
-from brainery import ask
+from beluga import ask
 from tests import REPO, Vault
 
 
@@ -59,7 +59,7 @@ class Search(Vault):
             self.assertEqual(ask.search("mira")[0][0], "note.md")
 
     def test_paths_and_exclusions(self):
-        for folder in ("private", "logs", "backups", "node_modules", ".brainery", ".hidden", ".claude"):
+        for folder in ("private", "logs", "backups", "node_modules", ".beluga", ".hidden", ".claude"):
             self.put(folder + "/answer.md", "quartz")
         self.put("visible.txt", "quartz")
         self.put("rain/quartz.MD", "gems")
@@ -98,15 +98,15 @@ class Search(Vault):
 
     def test_quick_start_and_no_dictionary(self):
         env = os.environ.copy()
-        env.pop("BRAINERY_ROOT", None)
+        env.pop("BELUGA_ROOT", None)
         vault = self.root / "vault"
         shutil.copytree(REPO / "examples", vault)
-        shutil.copytree(REPO / "brainery", vault / "brainery")
+        shutil.copytree(REPO / "beluga", vault / "beluga")
         def run(*args):
-            return self.cli("-m", "brainery.ask", *args, cwd=vault, env=env)
+            return self.cli("-m", "beluga.ask", *args, cwd=vault, env=env)
         self.assertIn("notes", run("--refresh"))
         self.assertIn("knowledge/backup.md:", run("yedekleme", "ne", "zaman"))
-        (vault / "brainery/dictionary.tr-en.txt").unlink()
+        (vault / "beluga/dictionary.tr-en.txt").unlink()
         self.assertIn("02:00 UTC", run("backup"))
         self.assertIn("No match", run("yedekleme"))
-        self.assertTrue((vault / ".brainery/search.db").exists())
+        self.assertTrue((vault / ".beluga/search.db").exists())

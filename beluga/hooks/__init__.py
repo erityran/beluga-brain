@@ -8,8 +8,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from brainery.privacy import mask
-from brainery import inside, root, state
+from beluga.privacy import mask
+from beluga import inside, root, state
 
 LIMIT = 9499
 
@@ -94,7 +94,7 @@ def run(event, callback):
                 data = json.loads(raw.decode("utf-8-sig", "replace"))
                 if location(data) != root() or data.get("source", "startup") not in ("startup", "clear", "resume"):
                     raise ValueError("Only a new root chat counts as setup proof")
-                generation = json.loads(inside(".brainery/manifest.json").read_bytes())["generation"]
+                generation = json.loads(inside(".beluga/manifest.json").read_bytes())["generation"]
                 marker = inside(state() / ("startup-" + callback.__name__ + ".json"))
                 marker.write_text(json.dumps({"generation": generation, "root": str(root())}),
                                   encoding="utf-8")

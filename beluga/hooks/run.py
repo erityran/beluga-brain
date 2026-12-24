@@ -9,13 +9,13 @@ sys.dont_write_bytecode = True
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from brainery.hooks import run
-from brainery.hooks.base import base
-from brainery.hooks.context import context
-from brainery.hooks.parent import parent
-from brainery.hooks.remind import remind
-from brainery.hooks.route import route
-from brainery.hooks.rules import rules
+from beluga.hooks import run
+from beluga.hooks.base import base
+from beluga.hooks.context import context
+from beluga.hooks.parent import parent
+from beluga.hooks.remind import remind
+from beluga.hooks.route import route
+from beluga.hooks.rules import rules
 
 HANDLERS = {
     "base": ("SessionStart", base),
@@ -27,6 +27,6 @@ HANDLERS = {
 }
 
 if __name__ == "__main__":
-    if "--brainery" in sys.argv:
-        os.environ["BRAINERY_ROOT"] = str(Path(__file__).resolve().parents[2])
+    if "--beluga" in sys.argv:
+        os.environ["BELUGA_ROOT"] = str(Path(__file__).resolve().parents[2])
     run(*HANDLERS[sys.argv[1]])

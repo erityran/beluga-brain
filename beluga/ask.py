@@ -14,8 +14,8 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from brainery.privacy import mask
-from brainery import inside, root, state
+from beluga.privacy import mask
+from beluga import inside, root, state
 
 
 INDEX_VERSION = 4  # Raise it when terms() changes, so old indexes are rebuilt.
@@ -240,12 +240,12 @@ def search(question, limit=6):
 
 def connect():
     state().mkdir(exist_ok=True)
-    return sqlite3.connect(inside(".brainery/search.db"), timeout=20)
+    return sqlite3.connect(inside(".beluga/search.db"), timeout=20)
 
 
 def main(args):
     if not args or args == ["--help"]:
-        print(f'Usage: "{sys.executable}" -B -m brainery.ask WORDS... | --refresh')
+        print(f'Usage: "{sys.executable}" -B -m beluga.ask WORDS... | --refresh')
     elif args == ["--refresh"]:
         with closing(connect()) as db:
             total, changed = refresh(db, force=True)

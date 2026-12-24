@@ -19,8 +19,8 @@ from uuid import uuid4
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from brainery import inside, root, state
-from brainery.privacy import mask, sensitive
+from beluga import inside, root, state
+from beluga.privacy import mask, sensitive
 
 
 def native(path):
@@ -38,7 +38,7 @@ def relative(path):
     rel = p.relative_to(root())
     if "private" in (part.lower() for part in rel.parts):
         raise ValueError("Private files must never be copied")
-    if not rel.parts or rel.parts[0].lower() == ".brainery":
+    if not rel.parts or rel.parts[0].lower() == ".beluga":
         raise ValueError("Expected a vault item outside the ledger")
     if any(part.endswith((" ", ".")) or ":" in part for part in rel.parts) and os.name == "nt":
         raise ValueError("Ambiguous Windows path")
@@ -51,7 +51,7 @@ def relative(path):
     return rel.as_posix()
 
 
-SETUP_RECORDS = {".brainery/manifest.json", ".brainery/check.json", ".brainery/retention.json"}
+SETUP_RECORDS = {".beluga/manifest.json", ".beluga/check.json", ".beluga/retention.json"}
 
 
 def item(name):
@@ -90,7 +90,7 @@ def locked():
 
 @contextmanager
 def writer():
-    with locked(), inside(".brainery/ledger.jsonl").open("a+b") as log:
+    with locked(), inside(".beluga/ledger.jsonl").open("a+b") as log:
         log.seek(0, os.SEEK_END)
         if log.tell():
             log.seek(-1, os.SEEK_END)
@@ -363,9 +363,9 @@ def undo(batch, dry_run=False, force=None):
                 elif name in later:
                     warnings[index] = later[name]
         created_dirs = []
-        if any(r["path"] == ".brainery/manifest.json" and r["op"] == "new" for _, r in steps):
+        if any(r["path"] == ".beluga/manifest.json" and r["op"] == "new" for _, r in steps):
             try:
-                created_dirs = json.loads(inside(".brainery/manifest.json").read_bytes()).get("dirs", [])
+                created_dirs = json.loads(inside(".beluga/manifest.json").read_bytes()).get("dirs", [])
             except (OSError, ValueError):
                 pass
         blocked = set()
@@ -386,7 +386,7 @@ def undo(batch, dry_run=False, force=None):
             except (OSError, ValueError, KeyError, TypeError) as error:
                 reason = "open or inaccessible" if isinstance(error, OSError) else str(error)
                 backup = row.get("backup") or row.get("target") or "no older file"
-                where = f".brainery/undo/{batch}/{backup}" if row.get("backup") else backup
+                where = f".beluga/undo/{batch}/{backup}" if row.get("backup") else backup
                 print("Skipped", mask(row["path"]), "-", reason, "-", where)
                 # Keep going on unrelated files, but never overwrite a conflict.
                 blocked.update(Path(row[k]) for k in ("path", "target") if isinstance(row.get(k), str))
@@ -405,8 +405,8 @@ def undo(batch, dry_run=False, force=None):
 def expire():
     """Expire automatic snapshots by batch time, never by the source file's mtime."""
     cutoff = time.time() - 14 * 86400
-    folder = inside(".brainery/undo")
-    for session_file in inside(".brainery/hooks").glob("answer-*.json"):
+    folder = inside(".beluga/undo")
+    for session_file in inside(".beluga/hooks").glob("answer-*.json"):
         if session_file.stat().st_mtime < time.time() - 86400 and not session_file.is_symlink():
             with locked():
                 discard(json.loads(session_file.read_bytes()))
@@ -423,7 +423,7 @@ def expire():
 
 
 def last(dry_run=False, chat=None):
-    log = records() if inside(".brainery/ledger.jsonl").is_file() else []
+    log = records() if inside(".beluga/ledger.jsonl").is_file() else []
     done = {r["step"] for r in log if r["op"] == "reversed"}
     answers = {}
     for row in reversed(log):
@@ -455,12 +455,12 @@ def discard(status):
 
 
 def tool(data, post=False):
-    from brainery.hooks import session, tool_file, chat_id
+    from beluga.hooks import session, tool_file, chat_id
     chat, key = chat_id(data), data.get("tool_use_id")
     if not chat or not isinstance(key, str) or not key or data.get("tool_name") not in ("Write", "Edit"):
         return
     path = tool_file(data)
-    if not path or not path.parts or path.parts[0].lower() in (".git", ".brainery", ".brainery-removed"):
+    if not path or not path.parts or path.parts[0].lower() in (".git", ".beluga", ".beluga-removed"):
         return
     target = item(path)
     with writer() as log, session(data, "answer") as status:
@@ -516,7 +516,7 @@ def main():
     action.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     if args.root:
-        os.environ["BRAINERY_ROOT"] = args.root
+        os.environ["BELUGA_ROOT"] = args.root
     if args.command == "last":
         return last(args.dry_run, args.chat)
     if args.command == "undo":

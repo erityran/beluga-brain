@@ -8,14 +8,14 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from brainery import ask, imports, inside, root
-from brainery.privacy import mask, sensitive
-from brainery.hooks import LIMIT
-from brainery.hooks.context import LIMIT as DOCUMENT_LIMIT
-from brainery.hooks.base import base
-from brainery.hooks.route import branches, matches
-from brainery.setup import digest, LOCAL, MANAGED, MANIFEST, SHARED, read_json, settings
-from brainery.triggers import CASES
+from beluga import ask, imports, inside, root
+from beluga.privacy import mask, sensitive
+from beluga.hooks import LIMIT
+from beluga.hooks.context import LIMIT as DOCUMENT_LIMIT
+from beluga.hooks.base import base
+from beluga.hooks.route import branches, matches
+from beluga.setup import digest, LOCAL, MANAGED, MANIFEST, SHARED, read_json, settings
+from beluga.triggers import CASES
 
 
 def doctor():
@@ -32,15 +32,15 @@ def doctor():
     saved = record.get("hooks", {})
     if not saved or any(group not in local.get("hooks", {}).get(event, [])
                         for event, group in saved.items()):
-        errors.append("Restore the local Brainery hooks by rerunning setup")
+        errors.append("Restore the local Beluga Brain hooks by rerunning setup")
     for handler in ("context", "rules", "base"):
-        marker = read_json(inside(f".brainery/startup-{handler}.json"))
+        marker = read_json(inside(f".beluga/startup-{handler}.json"))
         if (not marker or marker.get("generation") != record.get("generation")
                 or marker.get("root") != str(root())):
             errors.append(f"{handler} startup missing")
     if any("startup missing" in e for e in errors):
         errors.append("Trust the folder, check hook policy, update Claude Code for args and start a new chat")
-    if not inside(".brainery/check.json").is_file():
+    if not inside(".beluga/check.json").is_file():
         errors.append("Run setup again to reset the check word")
     for name in ("Core.md", "Rules.md"):
         try:
@@ -87,7 +87,7 @@ def problem(name, detail):
 
 def documents():
     for name, _ in ask.notes():
-        if name.startswith("brainery/"):
+        if name.startswith("beluga/"):
             continue
         try:
             text = inside(name).read_text(encoding="utf-8-sig")
@@ -154,7 +154,7 @@ def parents():
 
 def sizes():
     for name, branch in branches().items():
-        if ((name.startswith("brainery/rules/") and not 5 <= len(branch.text.splitlines()) <= 12)
+        if ((name.startswith("beluga/rules/") and not 5 <= len(branch.text.splitlines()) <= 12)
                 or ("/rules/" in name.lower() and len(branch.text) + len(name) + 5 > LIMIT - 1000)):
             detail = f"Check the size of {name}"
             if problem(name, detail):
@@ -167,7 +167,7 @@ def triggers():
     for key, (yes, no) in CASES.items():
         if key in ("general", "backlog"):
             continue
-        name = f"brainery/rules/{key}.md"
+        name = f"beluga/rules/{key}.md"
         for prompt in yes + no:
             if bool(matches(prompt, catalog).get(name)) != (prompt in yes):
                 detail = f"Check {name} for '{prompt}'"
@@ -201,7 +201,7 @@ def secrets():
     flagged = set()
     paths = {}
     for folder, dirs, files in os.walk(root(), followlinks=False):
-        dirs[:] = [d for d in dirs if d.lower() not in ask.SKIP | {".git", ".brainery", ".brainery-removed"}
+        dirs[:] = [d for d in dirs if d.lower() not in ask.SKIP | {".git", ".beluga", ".beluga-removed"}
                    and not imports.linked(Path(folder) / d)]
         for file in files:
             p = Path(folder) / file

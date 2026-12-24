@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
+- New name: Beluga Brain. Up to 0.4.1 it was called Brainery and was never public.
 - An optional add-on beside the prompt, `mod/`: cache, context, pace of the week, and a beluga that shows a question mark while a chat waits for you. The mascot can be redrawn.
 - New folder `experimental/` for ideas that are not proven yet. Setup never installs them. First one: a filter for long command output.
 - The README is in English only.
@@ -13,7 +14,7 @@
 - Setup checks a Mac for Apple's developer tools before it touches Python, so no surprise window opens.
 - A first topic with a date now becomes a reminder. Before, two live installs kept the date only as text.
 - Lines from the person's own notes say “your note” instead of “my guess”. A plain update no longer asks which line to keep.
-- Two more daily tips: which effort to use, and two free apps that go well with Brainery.
+- Two more daily tips: which effort to use, and two free apps that go well with Beluga Brain.
 - On Windows a Git Bash path such as `/c/Users/me/Ali's notes` lands in the right folder.
 - The plan leaves out zeros for a new folder. The proof question comes in the person's language.
 

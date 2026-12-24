@@ -18,7 +18,7 @@ class Vault(unittest.TestCase):
         self.base = Path(temp.name).resolve()
         self.root = self.base / "work"
         self.root.mkdir()
-        env = patch.dict(os.environ, BRAINERY_ROOT=str(self.root), PYTHONDONTWRITEBYTECODE="1")
+        env = patch.dict(os.environ, BELUGA_ROOT=str(self.root), PYTHONDONTWRITEBYTECODE="1")
         env.start()
         self.addCleanup(env.stop)
 

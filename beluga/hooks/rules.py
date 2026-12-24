@@ -1,8 +1,8 @@
 """Send the main rules separately. Sharing the opening budget cut off rules."""
 
-from brainery import root
-from brainery.hooks import location
-from brainery.hooks.context import document
+from beluga import root
+from beluga.hooks import location
+from beluga.hooks.context import document
 
 
 def rules(data):

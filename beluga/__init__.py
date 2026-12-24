@@ -20,7 +20,7 @@ sys.dont_write_bytecode = True
 
 def root() -> Path:
     """The only vault setting. Resolve it at call time for isolated clients."""
-    return resolved(os.path.abspath(os.environ.get("BRAINERY_ROOT") or Path(__file__).parent.parent))
+    return resolved(os.path.abspath(os.environ.get("BELUGA_ROOT") or Path(__file__).parent.parent))
 
 
 @lru_cache(maxsize=8)
@@ -38,13 +38,13 @@ def inside(path) -> Path:
 
 
 def state() -> Path:
-    return inside(".brainery")
+    return inside(".beluga")
 
 
 def markers(data):
     """Split only one freestanding pair outside Markdown fences."""
     found, fence, offset = [], b"", 0
-    begin, end = b"<!-- brainery:begin -->", b"<!-- brainery:end -->"
+    begin, end = b"<!-- beluga:begin -->", b"<!-- beluga:end -->"
     for line in data.splitlines(True):
         raw = line.rstrip(b"\r\n")
         text = raw.strip()

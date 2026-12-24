@@ -7,7 +7,7 @@ import sys
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
-from brainery import undo
+from beluga import undo
 from tests import REPO, Vault
 
 LONG = "/".join(["deep" * 10] * 7) + "/note.md"
@@ -25,7 +25,7 @@ class UndoCases(Vault):
     def snapshot(self):
         base = undo.native(self.root)
         return {p.relative_to(base).as_posix(): p.read_bytes()
-                for p in base.rglob("*") if p.is_file() and ".brainery" not in p.parts}
+                for p in base.rglob("*") if p.is_file() and ".beluga" not in p.parts}
 
     def start(self, **files):
         for path, data in files.items():
@@ -214,7 +214,7 @@ class UndoCases(Vault):
 
     def test_same_timestamp(self):
         self.start(a=b"1")
-        with patch("brainery.undo.datetime") as clock:
+        with patch("beluga.undo.datetime") as clock:
             clock.now.return_value.strftime.return_value = "fixed"
             self.batch = undo.Batch("same")
             self.edit("a")
@@ -287,7 +287,7 @@ class UndoCases(Vault):
     def test_torn_line(self):
         self.start(a=b"1")
         self.edit("a")
-        with (self.root / ".brainery/ledger.jsonl").open("ab") as log:
+        with (self.root / ".beluga/ledger.jsonl").open("ab") as log:
             log.write(b"\xff{\n")
         with redirect_stderr(io.StringIO()) as warning:
             self.check()
@@ -295,7 +295,7 @@ class UndoCases(Vault):
 
     def test_missing_final_newline(self):
         self.start(a=b"1")
-        with (self.root / ".brainery/ledger.jsonl").open("ab") as log:
+        with (self.root / ".beluga/ledger.jsonl").open("ab") as log:
             log.write(b'{"partial"')
         self.edit("a")
         with redirect_stderr(io.StringIO()):
@@ -326,7 +326,7 @@ class UndoCases(Vault):
         self.assertIn(later.id, self.reverse(expected=2, dry_run=True))
 
     def test_reject_escape(self):
-        for path in ("../outside", self.base / "outside", ".brainery/ledger.jsonl", "."):
+        for path in ("../outside", self.base / "outside", ".beluga/ledger.jsonl", "."):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 with self.batch.edit(path):
                     self.fail("unsafe path")
@@ -334,7 +334,7 @@ class UndoCases(Vault):
     def test_cli(self):
         self.start(a=b"1")
         self.edit("a")
-        args = ("-m", "brainery.undo")
+        args = ("-m", "beluga.undo")
         self.assertIn(self.batch.id, self.cli(*args, "list"))
         self.assertIn("edit", self.cli(*args, "show", self.batch.id))
         self.cli(*args, "undo", self.batch.id)
@@ -344,7 +344,7 @@ class UndoCases(Vault):
 class Writers(Vault):
     def test_twelve_parallel_jobs(self):
         code = """
-from brainery.undo import Batch
+from beluga.undo import Batch
 import sys
 batch = Batch("same", sys.argv[1])
 for i in range(60):
@@ -361,7 +361,7 @@ for i in range(60):
                 if job.poll() is None:
                     job.kill()
                 job.communicate()
-        raw = (self.root / ".brainery/ledger.jsonl").read_bytes().splitlines()
+        raw = (self.root / ".beluga/ledger.jsonl").read_bytes().splitlines()
         self.assertEqual(len(raw), 12 * 61)
         rows = [json.loads(line) for line in raw]
         ids = {r["batch"] for r in rows if r["op"] == "start"}

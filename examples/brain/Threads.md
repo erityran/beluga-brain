@@ -1,5 +1,5 @@
 # Threads
 
-<!-- brainery:begin -->
+<!-- beluga:begin -->
 - Export preview [area](Threads/Product.md)
-<!-- brainery:end -->
+<!-- beluga:end -->

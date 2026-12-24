@@ -1,5 +1,5 @@
 {
-  "name": "brainery",
+  "name": "beluga-brain",
   "owner": { "name": "erityran" },
   "plugins": [{ "name": "beluga", "source": "./mod", "description": "Cache, context and week beside the prompt, with a beluga that shows when a chat waits for you" }]
 }

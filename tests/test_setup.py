@@ -9,9 +9,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from brainery import ask, check, setup, undo
-from brainery.hooks.route import branches, matches
-from brainery.triggers import CASES
+from beluga import ask, check, setup, undo
+from beluga.hooks.route import branches, matches
+from beluga.triggers import CASES
 from tests import REPO, Vault
 
 
@@ -32,7 +32,7 @@ class Setup(Vault):
         return result
 
     def test_defaults_interactive(self):
-        out = self.cli("brainery/setup.py", "--target", str(self.root), raw=b"\n" * 8)
+        out = self.cli("beluga/setup.py", "--target", str(self.root), raw=b"\n" * 8)
         self.assertIn(setup.PROOF, out)
         self.assertIn("No name needed", (self.root / "brain/Core.md").read_text("utf-8"))
         self.assertTrue((self.root / "knowledge/private").is_dir())
@@ -95,14 +95,14 @@ class Setup(Vault):
         self.command("apply")
         self.assertEqual(settings.read_bytes(), json.dumps(obj).encode())
         for p in [agents, claude]:
-            self.assertEqual(p.read_bytes().count(b"<!-- brainery:begin -->"), 1)
+            self.assertEqual(p.read_bytes().count(b"<!-- beluga:begin -->"), 1)
         self.assertEqual((self.root / "brain/Core.md").read_bytes(), b"keep my core\r\n")
         config = json.loads(local.read_bytes())
         self.assertEqual(len(config["hooks"]["SessionStart"]), 2)
         config["hooks"]["SessionStart"][1]["hooks"].append(own)
         local.write_bytes(setup.encode(config))
         user = self.snapshot("brain", "knowledge")
-        custom = self.put("brainery/guide.md", "mine")
+        custom = self.put("beluga/guide.md", "mine")
         self.command("remove", "--yes")
         user.pop("knowledge/.gitignore")
         user.pop("knowledge/setup-check.md")
@@ -113,7 +113,7 @@ class Setup(Vault):
         self.assertEqual(claude.read_bytes(), b"Keep this too")
         obj["hooks"]["SessionStart"].append({"hooks": [own]})
         self.assertEqual(json.loads(local.read_bytes()), obj)
-        self.assertTrue(list((self.root / ".brainery-removed").glob("*/brainery/ask.py")))
+        self.assertTrue(list((self.root / ".beluga-removed").glob("*/beluga/ask.py")))
 
     def test_only_agents(self):
         self.put("AGENTS.md", "keep me")
@@ -125,30 +125,30 @@ class Setup(Vault):
         self.command("apply")
         self.put("brain/Rules.md", b"mine\r\n")
         self.put("knowledge/note.md", b"mine\n")
-        path = self.put("brainery/guide.md", "edited")
+        path = self.put("beluga/guide.md", "edited")
         user = self.snapshot("brain", "knowledge", "AGENTS.md", "CLAUDE.md")
         original = setup.source
         def incoming(name):
-            return b"new version\n" if name == "brainery/VERSION" else original(name)
+            return b"new version\n" if name == "beluga/VERSION" else original(name)
         before = (self.root / setup.MANIFEST).read_bytes()
         with patch.object(setup, "source", incoming):
             self.command("update", "--yes")
         self.assertEqual(path.read_bytes(), b"edited")
         self.assertFalse(path.with_suffix(".md.new").exists())
-        self.assertEqual((self.root / "brainery/VERSION").read_bytes(), b"new version\n")
+        self.assertEqual((self.root / "beluga/VERSION").read_bytes(), b"new version\n")
         self.assertEqual(user, self.snapshot("brain", "knowledge", "AGENTS.md", "CLAUDE.md"))
         with redirect_stdout(io.StringIO()):
             self.assertEqual(undo.undo(undo.records()[-1]["batch"]), 0)
         self.assertEqual((self.root / setup.MANIFEST).read_bytes(), before)
         self.assertFalse(path.with_suffix(".md.new").exists())
-        self.assertEqual((self.root / "brainery/VERSION").read_bytes(), original("brainery/VERSION"))
+        self.assertEqual((self.root / "beluga/VERSION").read_bytes(), original("beluga/VERSION"))
 
     def test_written_hooks_and_checks(self):
         self.root = self.base / "iş 🌱 雨"
         self.command("apply", "--language", "日本語")
         self.put("brain/Rules.md", "Keep this\nOff: B1\nOff: B4\n")
         self.put("knowledge/orphan.md", "# Missing link")
-        env = dict(os.environ, BRAINERY_ROOT=str(self.base))
+        env = dict(os.environ, BELUGA_ROOT=str(self.base))
         config = json.loads((self.root / setup.LOCAL).read_bytes())
         outputs = {}
         for event, groups in config["hooks"].items():
@@ -171,19 +171,19 @@ class Setup(Vault):
         self.assertIn("Parent", outputs["parent"])
         self.assertIn("language", outputs["remind"])
         (self.root / "knowledge/orphan.md").unlink()
-        report = self.cli("-m", "brainery.check", cwd=self.root)
+        report = self.cli("-m", "beluga.check", cwd=self.root)
         self.assertEqual(len(report.splitlines()), 6)
         self.assertEqual(report.count(" OK "), 6)
         self.assertNotIn(word, report)
-        (self.root / ".brainery/startup-base.json").unlink()
+        (self.root / ".beluga/startup-base.json").unlink()
         with self.assertRaises(subprocess.CalledProcessError) as error:
-            self.cli("-m", "brainery.check", cwd=self.root)
+            self.cli("-m", "beluga.check", cwd=self.root)
         self.assertEqual(error.exception.returncode, 1)
         self.assertIn(b"base startup missing", error.exception.stdout)
 
     def test_health_failures(self):
         self.put(setup.MANIFEST, setup.encode({"starters": dict.fromkeys([
-            "knowledge/a.md", "knowledge/b.md", "brain/Rules/big.md", "brainery/rules/writing.md"])}))
+            "knowledge/a.md", "knowledge/b.md", "brain/Rules/big.md", "beluga/rules/writing.md"])}))
         self.put("knowledge/a.md", "Parent: [b](b.md)")
         self.put("knowledge/b.md", "Parent: [a](a.md)")
         self.assertFalse(check.parents()[0])
@@ -215,7 +215,7 @@ class Setup(Vault):
 
     def test_all_shipped_triggers(self):
         shutil.copytree(REPO / "template", self.root, dirs_exist_ok=True)
-        shutil.copytree(REPO / "brainery/rules", self.root / "brainery/rules")
+        shutil.copytree(REPO / "beluga/rules", self.root / "beluga/rules")
         catalog = branches()
         self.assertEqual({name.split("/")[-1][:-3] for name, b in catalog.items() if any(b.tags.values())},
                          set(CASES))

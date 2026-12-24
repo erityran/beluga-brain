@@ -11,7 +11,7 @@ LONG = "\n".join(f"line {i} of a long build log" for i in range(900)).replace("l
 
 class Experimental(Vault):
     def filter(self, output, *flags, command="make all", tool="Bash", **more):
-        (self.root / ".brainery").mkdir(exist_ok=True)
+        (self.root / ".beluga").mkdir(exist_ok=True)
         data = {"tool_name": tool, "tool_input": {"command": command}, "cwd": str(self.root),
                 "tool_response": {"stdout": output, "stderr": "ü", "interrupted": False, "isImage": False, **more}}
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
@@ -26,7 +26,7 @@ class Experimental(Vault):
         self.assertLess(len(short), len(LONG) / 4)
         for part in ("line 0 of", "501: ERROR in part 500", "line 899 of"):
             self.assertIn(part, short)
-        saved = next((self.root / ".brainery/outputs").glob("*.txt"))
+        saved = next((self.root / ".beluga/outputs").glob("*.txt"))
         self.assertIn(str(saved), short)
         self.assertEqual(saved.read_text("utf-8"), LONG)
 
@@ -35,7 +35,7 @@ class Experimental(Vault):
                              (LONG, {"isImage": True}), (None, {})):
             with self.subTest(more=more):
                 self.assertIsNone(self.filter(output, **more))
-        self.assertFalse((self.root / ".brainery/outputs").exists())
+        self.assertFalse((self.root / ".beluga/outputs").exists())
         for raw in (b"", b"broken", b"[]", b'{"tool_name":"Bash","tool_response":"failed"}'):
             self.assertEqual(self.cli("-B", FILTER, raw=raw), "")
 
@@ -43,5 +43,5 @@ class Experimental(Vault):
         self.assertIn("lines hidden", self.filter(LONG, "--all", command="cat build.log")["stdout"])
 
     def test_setup_does_not_install_experiments(self):
-        from brainery import setup
+        from beluga import setup
         self.assertFalse([name for name in setup.MANAGED + setup.STARTERS if "experimental" in name or "output_filter" in name])

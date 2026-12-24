@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
-from brainery.privacy import mask
+from beluga.privacy import mask
 
 CAP = 8000
 
@@ -29,7 +29,7 @@ class Scan(list):
         self.unreadable = []
 
     def skip(self, path):
-        if any(p in ("private", ".brainery") for p in names(path)):
+        if any(p in ("private", ".beluga") for p in names(path)):
             self.private += 1
         else:
             self.helpers += 1
@@ -52,7 +52,7 @@ def config():
 
 
 def allowed(path):
-    return not any(p in {"private", "subagents", "helpers", ".brainery"} or
+    return not any(p in {"private", "subagents", "helpers", ".beluga"} or
                    p.startswith(("agent-", "subagent-", "helper-")) for p in names(path))
 
 
@@ -243,7 +243,7 @@ def notes(path, stats):
 
 
 def scan(source, path=None, encoding="utf-8-sig"):
-    from brainery.undo import native
+    from beluga.undo import native
     if path is None and source != "claude":
         raise ValueError("Choose a source path first.")
     path = Path(path) if path is not None else config() / "projects"

@@ -3,12 +3,12 @@
 import re
 from itertools import islice
 
-from brainery import inside
-from brainery.hooks import tool_file
+from beluga import inside
+from beluga.hooks import tool_file
 
 
 def parent(data):
-    from brainery.undo import tool
+    from beluga.undo import tool
     warning = tool(data, post=True)
     if warning:
         return warning
