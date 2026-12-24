@@ -427,9 +427,9 @@ class Release(Vault):
         with patch("brainery.hooks.daily.date") as clock:
             clock.today.return_value = date.today()
             self.assertIn("1. Just", prompt_tip("check word"))
-            for i in range(1, 12):
+            for i in range(1, 13):
                 clock.today.return_value = date.today() + timedelta(days=i)
                 self.assertIn(f"{i+1}. ", startup())
                 self.assertEqual(startup(), "")
-            clock.today.return_value = date.today() + timedelta(days=12)
+            clock.today.return_value = date.today() + timedelta(days=13)
             self.assertEqual(startup(), "")

@@ -37,3 +37,7 @@ Ask separately before changing terminal history across projects. Use `PY -B -m b
 For updates, get a separate trusted release or use the person's local copy. Preview `PY -B RELEASE/brainery/setup.py update --target FOLDER --dry-run`. Explain the changes and ask. Replace --dry-run with --yes on approval. Review .new suggestions beside edited files. Merge only with permission.
 
 For removal preview `PY -B -m brainery.setup remove --dry-run`. Explain that notes, personal edits, .brainery/ (index, ledger, backups) and .brainery-removed/ (code and restore tool) stay. Ask before running `PY -B -m brainery.setup remove --yes`. Give the printed restore command to the person. Keep both recovery folders until they are sure. Removing them permanently loses undo history. Check Git exclusions again before sharing the folder.
+
+## The row above the prompt
+
+An optional Claude Code add-on, never part of setup. For “show the row” say in two sentences what it shows: cache, context, pace of the week, and a brain with a question mark while a chat waits for the person. The person installs it: in a terminal chat `/plugin install brainery-band --marketplace erityran/brainery`, in the desktop app + next to the prompt, Plugins, Add marketplace with `erityran/brainery`, Add plugin. Never install it for them without a yes.

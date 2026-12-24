@@ -78,6 +78,25 @@ Ask to import a notes folder, Claude Code terminal chats or a ChatGPT export. Co
 
 Say “update my brain” or “remove Brainery”. Check the preview. Updates refresh marked blocks and leave a .new suggestion when a release changes something you edited. Removal preserves your notes and edits. It leaves recovery data in `.brainery/` and `.brainery-removed/` and prints a restore command. Keep these folders private. They can contain a search index, old settings and copies of deleted text. Check exclusions before using Git.
 
+## A row above your prompt (optional)
+
+![The little brain working, waiting for you and asleep](mod/states.png)
+
+A small add-on for Claude Code. It shows one quiet row and nothing else.
+
+- **Cache.** For about an hour after an answer Claude Code can reuse what it already read, so your next message costs less. The row counts down.
+- **Context.** Everything this chat has held, with the parts Claude Code compacted since you installed the row.
+- **Week.** How much of your weekly limit is used, and whether you are ahead of an even pace or behind it.
+- **The brain.** It types while something runs and sleeps when nothing is open. A question mark over its head means the chat still waits for you, so don't archive it yet. It guesses this from the last lines of the answer.
+
+In a terminal chat type
+
+```text
+/plugin install brainery-band --marketplace erityran/brainery
+```
+
+In the desktop app press + next to the prompt, then Plugins, Add marketplace with `erityran/brainery`, then Add plugin. English and Turkish are built in. With an API key set the cache time to 5 minutes. The row is new, sends nothing anywhere and uses no model. Brainery works without it.
+
 ## Experimental
 
 [Ideas we are still trying](experimental/README.md) live in their own folder. None is proven, and setup never installs them.

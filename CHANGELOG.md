@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An optional row above the prompt, `mod/`: cache, context, pace of the week, and a small brain that shows a question mark while a chat waits for you.
 - New folder `experimental/` for ideas that are not proven yet. Setup never installs them. First one: a filter for long command output.
 - The README is in English only.
 

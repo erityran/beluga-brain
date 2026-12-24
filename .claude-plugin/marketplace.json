@@ -1,0 +1,5 @@
+{
+  "name": "brainery",
+  "owner": { "name": "erityran" },
+  "plugins": [{ "name": "brainery-band", "source": "./mod", "description": "One quiet row above the prompt: cache, context, week, and a small brain that shows when it waits for you" }]
+}

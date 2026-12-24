@@ -14,3 +14,4 @@ Say “no more tips” whenever you like.
 10. Say “Check my brain” now and then. Look in sources/raw for the things you download for a topic.
 11. Medium effort is enough for everyday talk. Turn it up for a hard job, then back down.
 12. Two free apps go well with me. Obsidian shows your notes nicely. Ego Lite gives me a browser of my own, so your tabs stay yours. You need neither.
+13. There’s a small row for above your prompt, with a brain that shows a question mark while a chat still waits for you. Ask me to “show the row” and I’ll tell you how to add it.
