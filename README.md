@@ -78,6 +78,10 @@ Ask to import a notes folder, Claude Code terminal chats or a ChatGPT export. Co
 
 Say “update my brain” or “remove Brainery”. Check the preview. Updates refresh marked blocks and leave a .new suggestion when a release changes something you edited. Removal preserves your notes and edits. It leaves recovery data in `.brainery/` and `.brainery-removed/` and prints a restore command. Keep these folders private. They can contain a search index, old settings and copies of deleted text. Check exclusions before using Git.
 
+## Experimental
+
+[Ideas we are still trying](experimental/README.md) live in their own folder. None is proven, and setup never installs them.
+
 ## Tests and license
 
 Run `PY -B -m unittest` from the release root. Tests use disposable folders. [MIT](LICENSE), © 2026 erityran. Thanks to [avenoxbeyin](https://github.com/avenoxai/avenoxbeyin) for the startup idea and [brainwarden](https://github.com/nikolajhellhoeflinger/brainwarden) for asking before reading and again before saving.

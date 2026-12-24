@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New folder `experimental/` for ideas that are not proven yet. Setup never installs them. First one: a filter for long command output.
+- The README is in English only.
+
 ## 0.4.1
 
 - The whole test suite runs on Windows, macOS and Linux with every push.
