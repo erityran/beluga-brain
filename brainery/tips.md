@@ -12,3 +12,5 @@ Say “no more tips” whenever you like.
 8. Tools take up room in each chat. Switch off connectors and plugins you never use.
 9. Claude Code has its own memory. If two sets of memories get in each other’s way, use /memory to turn its automatic memory off.
 10. Say “Check my brain” now and then. Look in sources/raw for the things you download for a topic.
+11. Medium effort is enough for everyday talk. Turn it up for a hard job, then back down.
+12. Two free apps go well with me. Obsidian shows your notes nicely. Ego Lite gives me a browser of my own, so your tabs stay yours. You need neither.
