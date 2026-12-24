@@ -84,6 +84,7 @@ class History(Vault):
         self.assertLess(text.index("Read first"), text.index("Heading"))
         self.assertNotIn("Never", text)
         self.assertNotIn("you said this", text)
+        self.assertIn("your note", text)
         self.assertEqual(p.read_bytes(), b"Read first")
         with self.assertRaises(ValueError):
             imports.scan("notes", p.parent / "private")

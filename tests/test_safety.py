@@ -8,7 +8,7 @@ import subprocess
 import sys
 import unittest
 from contextlib import redirect_stdout
-from datetime import date
+from datetime import date, timedelta
 from unittest.mock import patch
 
 from brainery import ask, check, imports, privacy, setup, undo
@@ -198,6 +198,22 @@ class Safety(Vault):
         for word in ("done.md", "Get it", "completed", "Donegal", "cancelled"):
             self.assertIn(word, lines)
 
+    def test_dated_first_topic_becomes_a_reminder(self):
+        # Two live installs kept "exam on 14 January" only as topic text, so no chat ever reminded of it.
+        def install(due):
+            answers = {"language": "Türkçe", "use": "Study", "topic": "İstatistik sınavı", "due": due}
+            return self.cli("-B", "brainery/setup.py", "apply", "--target", str(self.root), "--answers-json", "-",
+                            raw=json.dumps(answers).encode())
+        for wrong in ("2027-02-31", "14 Ocak 2027", "20270114", 5):
+            with self.subTest(wrong=wrong), self.assertRaises(subprocess.CalledProcessError):
+                install(wrong)
+        self.assertFalse((self.root / "brain").exists())
+        due = (date.today() + timedelta(days=9)).isoformat()
+        self.assertIn(due, install(due))
+        journal = (self.root / "brain/Journal.md").read_text("utf-8")
+        self.assertIn(f"{due} İstatistik sınavı [Konu](../knowledge/study.md)", journal)
+        self.assertIn(f"Due {due} İstatistik sınavı", startup())
+
     def test_aggregate_startup_and_local_identifiers(self):
         self.put("brain/Core.md", "a" * 10000)
         self.put("brain/Rules.md", "b" * 10000)
@@ -299,7 +315,7 @@ class Safety(Vault):
         with patch.object(sys, "version_info", (3, 8)), self.assertRaisesRegex(ValueError, "old"):
             self.command("detect")
         talk = (REPO / "SETUP.md").read_text("utf-8")
-        for phrase in ("where.exe", "which -a", "py -0p", "--version"):
+        for phrase in ("where.exe", "which -a", "py -0p", "--version", "xcode-select -p"):
             self.assertIn(phrase, talk)
 
     @unittest.skipUnless(shutil.which("git"), "Local Git required")

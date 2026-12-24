@@ -282,6 +282,13 @@ def ask(prompt):
     return "" if answer.casefold() in ("ok", "skip", "later", "i don't know") else answer
 
 
+def valid_day(value):
+    try:
+        return date.fromisoformat(value).isoformat() == value
+    except (TypeError, ValueError):
+        return False
+
+
 def interview():
     result = {}
     print("Use a nickname if you like. Omit secrets and sensitive personal details.")
@@ -306,6 +313,11 @@ def interview():
                 raise ValueError("Omit sensitive details. Nothing saved.")
             if ask(f"Save exactly this line? {value} [y/N]").lower() not in ("yes", "y"):
                 value = ""
+            if value:
+                due = ask("Does it have a date? Type YYYY-MM-DD, or Enter for none.")
+                result["due"] = due if valid_day(due) else ""
+                if due and not result["due"]:
+                    print("No date saved. Write it like 2027-03-05.")
         result[key] = value or options[0]
     return result
 
@@ -346,7 +358,7 @@ def retain(days, yes):
 
 def save_items(items, selection):
     if not isinstance(items, list) or len(items) > 15 or any(
-            not isinstance(s, str) or not re.match(r"^\[[^\n]+\s\| (?:\d{4}-\d\d-\d\d|unknown)\s\| (you said this|my guess)\] .+", s)
+            not isinstance(s, str) or not re.match(r"^\[[^\n]+\s\| (?:\d{4}-\d\d-\d\d|unknown)\s\| (you said this|your note|my guess)\] .+", s)
             for s in items):
         raise ValueError("Provide at most 15 labelled preview lines.")
     indexes = ([i for i, s in enumerate(items) if "| you said this]" in s.split("] ", 1)[0] + "]"]
@@ -433,6 +445,7 @@ def main(argv=None):
     parser.add_argument("action_arg", nargs="?")
     parser.add_argument("--target", type=Path, default=Path.cwd())
     parser.add_argument("--answers-json", choices=["-"])
+    parser.add_argument("--due", default="", help="date of the topic, YYYY-MM-DD")
     parser.add_argument("--build-index", action="store_true")
     parser.add_argument("--share-notes", action="store_true")
     parser.add_argument("--light", action="store_true")
@@ -494,7 +507,7 @@ def main(argv=None):
     answers = vars(args) if action or args.answers_json else interview()
     if args.answers_json:
         supplied = stdin_json()
-        if not isinstance(supplied, dict) or set(supplied) - {k for k, _, _ in QUESTIONS[:-1]}:
+        if not isinstance(supplied, dict) or set(supplied) - {k for k, _, _ in QUESTIONS[:-1]} - {"due"}:
             raise ValueError("Use only the documented answer fields.")
         answers.update(supplied)
     if action is None and args.answers_json:

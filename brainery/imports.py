@@ -230,8 +230,8 @@ def notes(path, stats):
         text = mask(text)
         first = file.stem.lower() in {"agents", "claude", "index", "readme"}
         if not first:
-            group.add(stamp, "\n".join(s for s in text.splitlines() if s.startswith("#")), 2, "my guess")
-        group.add(stamp, text, 0 if first else 3, "my guess")
+            group.add(stamp, "\n".join(s for s in text.splitlines() if s.startswith("#")), 2, "your note")
+        group.add(stamp, text, 0 if first else 3, "your note")
         yield group
 
 

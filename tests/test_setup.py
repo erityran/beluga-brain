@@ -42,7 +42,7 @@ class Setup(Vault):
         self.assertNotIn(json.loads((self.root / setup.CHECK).read_bytes())["word"], out)
 
     def test_all_changed(self):
-        answers = ["Français", "2", "🌱", "3", "3", "2", "2", "Draft", "yes", "2,3,4", "1"]
+        answers = ["Français", "2", "🌱", "3", "3", "2", "2", "Draft", "yes", "next week", "2,3,4", "1"]
         with patch("builtins.input", side_effect=answers), patch.object(setup, "material") as material:
             self.command()
         self.assertEqual([call.args[0] for call in material.call_args_list], ["claude", "chatgpt", "notes"])
@@ -51,6 +51,7 @@ class Setup(Vault):
             self.assertIn(value, core)
         self.assertIn("plan first", (self.root / "brain/Rules.md").read_text("utf-8").splitlines()[0])
         self.assertIn("**Draft**", (self.root / "brain/Threads/work.md").read_text("utf-8"))
+        self.assertNotIn("Draft", (self.root / "brain/Journal.md").read_text("utf-8"))  # "next week" is no date
         self.assertIn("work.md", (self.root / "knowledge/index.md").read_text("utf-8"))
         self.assertTrue(check.triggers()[0])
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1
+
+- The whole test suite runs on Windows, macOS and Linux with every push.
+- Setup checks a Mac for Apple's developer tools before it touches Python, so no surprise window opens.
+- A first topic with a date now becomes a reminder. Before, two live installs kept the date only as text.
+- Lines from the person's own notes say “your note” instead of “my guess”. A plain update no longer asks which line to keep.
+- The plan leaves out zeros for a new folder. The proof question comes in the person's language.
+
 ## 0.4.0
 
 - Undo checks the result of each successful Write and Edit. Choose a chat, preview a batch and keep later edits safe. Manual edits now use a context manager. Moves work on individual files.

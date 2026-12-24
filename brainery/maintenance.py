@@ -83,6 +83,8 @@ def validate(answers):
             raise ValueError(f"Omit sensitive or multiline answers ({key}). Nothing was saved.")
         if key in ("action", "use") and value not in choices:
             raise ValueError(f"Choose a listed {key}.")
+    if answers.get("due") and not api.valid_day(answers["due"]):
+        raise ValueError("Write the date as YYYY-MM-DD. Nothing was saved.")
 
 
 def folder_map():
@@ -154,6 +156,10 @@ def starters(changes, answers, record):
             if answers["action"] == api.QUESTIONS[4][2][1]:
                 text = "When a job is clear, show me the plan first. B1 always applies.\n" + text.partition("\n")[2]
             fields = {"action": text.splitlines()[0]}
+        elif name == "brain/Journal.md" and answers.get("due") and topic != "Skip":
+            # A date that lives only in the topic never became a reminder.
+            fields = {"due": answers["due"]}
+            text += f"\n{answers['due']} {topic} [{'Konu' if tr else 'Topic'}](../knowledge/{area}.md)\n"
         elif template.endswith("/general.md"):
             text = text.replace("General", translated if tr else title)
             phrase = "personal projects" if area == "personal-projects" else area + " topics"
