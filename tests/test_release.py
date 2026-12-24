@@ -422,12 +422,12 @@ class Release(Vault):
         reply = handle(b"{}", "SessionStart", context)
         self.assertNotIn("fiction", json.dumps(reply))
 
-    def test_ten_tips_at_most_one_each_day(self):
+    def test_every_tip_at_most_one_each_day(self):
         self.put("brainery/tips.md", (REPO / "brainery/tips.md").read_bytes())
         with patch("brainery.hooks.daily.date") as clock:
             clock.today.return_value = date.today()
             self.assertIn("1. Just", prompt_tip("check word"))
-            for i in range(1, 10):
+            for i in range(1, 12):
                 clock.today.return_value = date.today() + timedelta(days=i)
                 self.assertIn(f"{i+1}. ", startup())
                 self.assertEqual(startup(), "")

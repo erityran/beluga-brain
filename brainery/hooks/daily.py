@@ -23,7 +23,7 @@ def tip(first=False, stop=False):
             return ""
         else:
             lines = [line for line in source.read_text("utf-8").splitlines() if re.match(r"^\d+\. ", line)]
-            if not 0 <= n < min(len(lines), 10):
+            if not 0 <= n < len(lines):
                 return ""
             state.update(count=n + 1, day=today)
         path.parent.mkdir(exist_ok=True)
