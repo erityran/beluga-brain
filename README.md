@@ -17,6 +17,8 @@ Paste this one sentence into Claude Code.
 
 You need **Claude Code on this computer** and **Python 3.9 or newer** for the engine. Use a local session in the desktop app or terminal. A cloud session or web chat can't see your local folder. Want to skip Python? Start with plain notes and add the engine later.
 
+So far it's tested on Windows only. macOS and Linux run the same code, but nobody has tried them yet. If something breaks there, please open an issue.
+
 The **check word** is a short phrase made just for this folder. It reaches the agent when the folder opens. Start a new chat there and ask “What do you know about me, and what is the check word?” The agent should tell you the phrase and run a check. That tells you whether the next chat picked up your notes and rules.
 
 ## What happens on its own?
@@ -82,4 +84,4 @@ Run `PY -B -m unittest` from the release root. Tests use disposable folders. [MI
 
 **İkinci beynin değil, tamamı.**
 
-Brainery, Claude Code'un senin bilgisayarında tuttuğu bir not klasörü. Yeni bir sohbette “Nerede kalmıştık?” diye sorabilirsin. Notları kendin okuyup düzeltebilirsin. Arama ve otomatik geri alma için Python gerekir. Hangi bilgiyi yazacağına ajan karar verir. “Bunu hatırla” ya da “Bunu kaydetme” diyebilirsin. Başlamak için yukarıdaki cümleyi Claude Code'a yapıştır.
+Brainery, Claude Code'un senin bilgisayarında tuttuğu bir not klasörü. Yeni bir sohbette “Nerede kalmıştık?” diye sorabilirsin. Notları kendin okuyup düzeltebilirsin. Arama ve otomatik geri alma için Python gerekir. Şimdilik yalnız Windows'ta denendi. Hangi bilgiyi yazacağına ajan karar verir. “Bunu hatırla” ya da “Bunu kaydetme” diyebilirsin. Başlamak için yukarıdaki cümleyi Claude Code'a yapıştır.
