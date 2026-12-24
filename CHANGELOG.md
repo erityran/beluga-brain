@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- An optional row above the prompt, `mod/`: cache, context, pace of the week, and a small brain that shows a question mark while a chat waits for you.
+- An optional add-on beside the prompt, `mod/`: cache, context, pace of the week, and a dolphin that shows a question mark while a chat waits for you. The mascot can be redrawn.
 - New folder `experimental/` for ideas that are not proven yet. Setup never installs them. First one: a filter for long command output.
 - The README is in English only.
 

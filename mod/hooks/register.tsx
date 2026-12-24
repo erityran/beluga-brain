@@ -2,7 +2,9 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Kept, Limit } from '../types'
-import { BOARD, BODY, BUSY, COLOR, earlier, LANGUAGE } from './own'
+import type { Part } from './beside'
+import { BOARD, BUSY, earlier, LANGUAGE } from './own'
+import { svg, WIDE } from './picture'
 
 const EMPTY: Kept = { cacheAt: null, removed: 0, compacts: 0, asks: false }
 const limits = atom({ plugin: 'brainery-band', key: 'limits' } as const, [] as Limit[])
@@ -10,18 +12,20 @@ const tokens = atom({ plugin: 'brainery-band', key: 'tokens' } as const, 0)
 const kept = atom({ plugin: 'brainery-band', key: 'kept' } as const, EMPTY)
 const status = atom({ plugin: 'brainery-band', key: 'status' } as const, 'idle' as 'busy' | 'waiting' | 'idle')
 const isExtraBusy = atom({ plugin: 'brainery-band', key: 'isExtraBusy' } as const, false)
+// True once the place beside the message box had room: the row above the prompt then stays away.
+const isBeside = atom({ plugin: 'brainery-band', key: 'isBeside' } as const, false)
 // Counts half minutes, so the minutes of the cache are drawn again.
 const tick = atom({ plugin: 'brainery-band', key: 'tick' } as const, 0)
 
 const TEXTS = {
   en: {
-    cache: 'Cache', cold: 'cold', min: 'm', context: 'Context', compacts: (n: number) => ` · ${n} compacted`, week: 'Week',
-    ahead: (n: number) => `${n}% ahead`, behind: (n: number) => `${n}% behind`, even: 'on pace', board: 'Board', noBoard: 'The board did not open',
+    cache: 'Cache', cold: 'cold', min: 'm', context: 'Context', compacts: (n: number) => ` (${n}×)`, week: 'Week',
+    board: 'Board', noBoard: 'The board did not open',
     work: 'Working', ask: 'Waiting for your answer', sleep: 'Nothing open',
   },
   tr: {
-    cache: 'Önbellek', cold: 'soğuk', min: 'dk', context: 'Bağlam', compacts: (n: number) => ` · ${n} sıkıştırma`, week: 'Hafta',
-    ahead: (n: number) => `%${n} ileride`, behind: (n: number) => `%${n} geride`, even: 'tam yerinde', board: 'Tablo', noBoard: 'Tablo açılamadı',
+    cache: 'Önbellek', cold: 'soğuk', min: 'dk', context: 'Bağlam', compacts: (n: number) => ` (${n}×)`, week: 'Hafta',
+    board: 'Tablo', noBoard: 'Tablo açılamadı',
     work: 'Çalışıyor', ask: 'Senden cevap bekliyor', sleep: 'Açık iş yok',
   },
 } as const
@@ -50,29 +54,8 @@ const short = (n: number, isTr: boolean) => {
   return `${isTr ? m.replace('.', ',') : m}M`
 }
 
-const DARK = '#1F1F1F'
-const loop = (attr: string, values: string, dur: string, begin = '0s') =>
-  `<animate attributeName="${attr}" values="${values}" dur="${dur}" begin="${begin}" repeatCount="indefinite"/>`
-const box = (x: number, y: number, w: number, h: number, fill: string, inner = '') =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}">${inner}</rect>`
-
-export const drawing = (isWorking: boolean, asks: boolean) => {
-  const screen = isWorking
-    ? box(22, 11, 7, 5, '#1B1B1B') + [4, 3, 5].map((w, i) => `<rect x="23" y="${12 + i * 1.3}" height="0.6" width="0" fill="${i === 1 ? '#8FD18F' : COLOR}">` +
-      `<animate attributeName="width" values="0;${w};${w};0" keyTimes="0;0.4;0.9;1" dur="1.8s" begin="${i * 0.4}s" repeatCount="indefinite"/></rect>`).join('')
-    : box(22, 11, 7, 5, '#0A0A0A')
-  const isAwake = isWorking || asks
-  const eyes = isAwake ? box(10, 13, 1, 2, DARK) + box(15, 13, 1, 2, DARK) : box(8, 14, 2, 1, DARK) + box(14, 14, 2, 1, DARK)
-  const arms = [[4, '14;13.4;14'], [18, '13.4;14;13.4']].map(([x, v]) => box(x as number, 14, 2, 1, COLOR, isWorking ? loop('y', v as string, '0.3s') : '')).join('')
-  // The question mark is made of boxes, so it looks the same in every font.
-  const mark = `<g>${[[10.5, 2], [11.5, 2], [12.5, 2], [13.5, 3], [13.5, 4], [12.5, 5], [11.5, 6], [11.5, 8]].map(([x, y]) => box(x as number, y as number, 1, 1, '#FACC15')).join('')}` +
-    `<animateTransform attributeName="transform" type="translate" values="0 0;0 -0.7;0 0" dur="1.4s" repeatCount="indefinite"/></g>`
-  const dream = ['z', 'Z'].map((z, i) => `<text x="${8 + i * 3}" y="9" font-family="monospace" font-size="${3 + i}" fill="#9AA0A6" opacity="0">${z}` +
-    `${loop('y', '9;5', '2.4s', `${i * 1.2}s`)}${loop('opacity', '0;1;0', '2.4s', `${i * 1.2}s`)}</text>`).join('')
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 1 28 20" width="56" height="40" shape-rendering="crispEdges" style="background:transparent">` +
-    box(7, 20, 10, 1, DARK) + [7, 9, 14, 16].map(x => box(x, 17, 1, 3, COLOR)).join('') + BODY +
-    box(21, 10, 9, 7, '#5F6B73') + box(24.5, 17, 2, 2, '#5F6B73') + box(23, 19, 5, 1, '#5F6B73') + screen + eyes + arms + (asks ? mark : isWorking ? '' : dream) + `</svg>`
-}
+// Beside the message box: the mascot, a gap and the longest line, always the same width.
+const ROOM = WIDE + 1 + 22
 
 // Kept per chat, so an old chat that still waits for an answer says so after a restart.
 async function keep($: EngineInterface, change: Partial<Kept>) {
@@ -86,6 +69,42 @@ async function saveLimits($: EngineInterface, next: readonly Limit[]) {
   const list = next.map(l => ({ kind: l.kind, percentUsed: l.percentUsed, resetsAt: l.resetsAt }))
   await update($, limits, () => list)
   await $.store.set('lastLimits', { list })
+}
+
+type Texts = (typeof TEXTS)['en' | 'tr']
+
+async function openBoard($: EngineInterface, noBoard: string) {
+  if (!BOARD) return
+  const out = await $.process.run(BOARD, { timeoutMs: 180_000 }).catch(() => null)
+  const page = out?.stdout.trim().split(/\r?\n/).pop() ?? ''
+  if (page.endsWith('.html')) await $.process.run(['cmd', '/c', 'start', '', page])
+  else $.ui.toast(noBoard)
+}
+
+// What there is to show: one list of colored parts for each line.
+async function look($: EngineInterface, t: Texts, cacheMinutes: number) {
+  await read($, tick)
+  const now = await $.clock.now()
+  const k = await read($, kept)
+  const state = await read($, status)
+  const agents = (await $.agent.list().catch(() => [])).filter(a => a.status === 'running')
+  const isWorking = state === 'busy' || agents.length > 0 || (await read($, isExtraBusy))
+  const asks = state === 'waiting' || (state !== 'busy' && k.asks)
+  const minutes = state === 'busy' ? cacheMinutes : k.cacheAt === null ? 0 : Math.max(0, cacheMinutes - Math.floor((now - k.cacheAt) / 60_000))
+  const week = (await read($, limits)).find(l => l.kind === 'seven_day')
+  const pace = week?.resetsAt && Date.parse(week.resetsAt) > now ? paceOf(week.percentUsed, week.resetsAt, now) : undefined
+  const isTr = t === TEXTS.tr
+  const lines: Part[][] = [
+    [{ text: `${t.cache} `, color: 'subtle' }, { text: minutes > 0 ? `${minutes}${t.min}` : t.cold, color: minutes === 0 ? 'error' : minutes <= cacheMinutes / 4 ? 'warning' : 'success' }],
+    [{ text: `${t.context} `, color: 'subtle' }, { text: short((await read($, tokens)) + k.removed, isTr), color: 'text' },
+      ...(k.compacts > 0 ? [{ text: t.compacts(k.compacts), color: 'inactive' }] : [])],
+    ...(week === undefined ? [] : [[
+      { text: `${t.week} `, color: 'subtle' }, { text: isTr ? `%${week.percentUsed}` : `${week.percentUsed}%`, color: week.percentUsed >= 90 ? 'error' : 'text' },
+      // Plus: more used than an even pace would have by now. Minus: that much is still in hand.
+      ...(pace === undefined ? [] : [{ text: pace > 0 ? ` +${pace}` : pace < 0 ? ` −${-pace}` : ' ±0', color: pace > 0 ? 'warning' : 'success' }]),
+    ]]),
+  ]
+  return { lines, isWorking, asks, name: asks ? t.ask : isWorking ? t.work : t.sleep }
 }
 
 export const register: Register = (on, options) => {
@@ -157,55 +176,43 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  on('ui.message', async ($, e, next) => {
+    if ((e.data as { type?: string } | null)?.type === 'board') await openBoard($, t.noBoard)
+    return next(e)
+  })
+
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    const hasRoom = e.props.maxColumns >= ROOM
+    // A drawing must not write, so the note follows right after it.
+    if ((await read($, isBeside)) !== hasRoom) $.clock.after(0, () => void update($, isBeside, () => hasRoom).catch(() => undefined))
+    if (!hasRoom) return next(e)
+    const ui = $.ui.resolve(e)
+    if (!('Client' in ui)) return next(e)
+    const { Client } = ui
+    const v = await look($, t, cacheMinutes)
+    const lines = BOARD ? [...v.lines, [{ text: t.board, color: 'suggestion' }]] : v.lines
+    return <Client key="beside" module="./beside.tsx" width={ROOM} height={6}
+      props={{ lines, isWorking: v.isWorking, asks: v.asks, hasBoard: BOARD !== null, isTerminal: e.surface === 'terminal' }} />
+  })
+
+  // Where nothing fits beside the message box, on a phone for example: one row above it.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (e.props.hasSurvey) return next(e)
+    if (e.props.hasSurvey || ((e.surface === 'desktop' || e.surface === 'terminal') && (await read($, isBeside)))) return next(e)
     const ui = $.ui.resolve(e)
     const { Box, Text, Button } = ui
     const Svg = 'Svg' in ui ? ui.Svg : undefined
-    await read($, tick)
-    const now = await $.clock.now()
-    const k = await read($, kept)
-    const state = await read($, status)
-    const agents = (await $.agent.list().catch(() => [])).filter(a => a.status === 'running')
-    const isWorking = state === 'busy' || agents.length > 0 || (await read($, isExtraBusy))
-    const asks = state === 'waiting' || (state !== 'busy' && k.asks)
-
-    const minutes = state === 'busy' ? cacheMinutes : k.cacheAt === null ? 0 : Math.max(0, cacheMinutes - Math.floor((now - k.cacheAt) / 60_000))
-    const week = (await read($, limits)).find(l => l.kind === 'seven_day')
-    const pace = week?.resetsAt && Date.parse(week.resetsAt) > now ? paceOf(week.percentUsed, week.resetsAt, now) : undefined
-    const isTr = t === TEXTS.tr
-    const item = (key: string, label: string, value: string, color: string, more = '') => (
-      <Box key={key} flexDirection="row" marginRight={2}>
-        <Text color="subtle">{`${label} `}</Text>
-        <Text color={color} bold>{value}</Text>
-        <Text color="inactive">{more}</Text>
-      </Box>
-    )
-    const board = BOARD
-    const mood = asks ? t.ask : isWorking ? t.work : t.sleep
+    const v = await look($, t, cacheMinutes)
     return (
-      <Box flexDirection="row" flexWrap="wrap" justifyContent="flex-end" alignItems="center" width="100%">
-        {item('cache', t.cache, minutes > 0 ? `${minutes}${t.min}` : t.cold, minutes === 0 ? 'error' : minutes <= cacheMinutes / 4 ? 'warning' : 'success')}
-        {item('context', t.context, short((await read($, tokens)) + k.removed, isTr), 'text', k.compacts > 0 ? t.compacts(k.compacts) : '')}
-        {week === undefined ? null : item('week', t.week, isTr ? `%${week.percentUsed}` : `${week.percentUsed}%`, week.percentUsed >= 90 ? 'error' : 'text')}
-        {pace === undefined ? null : (
-          <Box key="pace" marginRight={2}>
-            <Text color={pace > 0 ? 'warning' : 'success'}>{pace > 0 ? t.ahead(pace) : pace < 0 ? t.behind(-pace) : t.even}</Text>
-          </Box>
-        )}
-        {board && e.surface === 'desktop' ? (
-          <Button key="board" plain label={t.board} onPress={async () => {
-            const out = await $.process.run(board, { timeoutMs: 180_000 }).catch(() => null)
-            const page = out?.stdout.trim().split(/\r?\n/).pop() ?? ''
-            if (page.endsWith('.html')) await $.process.run(['cmd', '/c', 'start', '', page])
-            else $.ui.toast(t.noBoard)
-          }} />
-        ) : null}
-        <Box key="mascot" marginLeft={1}>
+      <Box flexDirection="row" flexWrap="wrap" alignItems="center" width="100%">
+        <Box key="mascot" marginRight={2}>
           {Svg
-            ? <Svg key={mood} source={drawing(isWorking, asks)} alt={mood} width={45} height={32} isInteractive />
-            : <Text color={asks ? 'warning' : 'claude'}>{asks ? '(?)' : isWorking ? '(o_o)' : '(-_-)'}</Text>}
+            ? <Svg key={v.name} source={svg(v)} alt={v.name} width={48} height={32} isInteractive />
+            : <Text color={v.asks ? 'warning' : 'claude'}>{v.asks ? '(?)' : v.isWorking ? '(o_o)' : '(-_-)'}</Text>}
         </Box>
+        {v.lines.map((line, i) => (
+          <Box key={`l${i}`} flexDirection="row" marginRight={2}>{line.map((p, j) => <Text key={`p${j}`} color={p.color}>{p.text}</Text>)}</Box>
+        ))}
+        {BOARD && e.surface === 'desktop' ? <Button key="board" plain label={t.board} onPress={() => openBoard($, t.noBoard)} /> : null}
       </Box>
     )
   })

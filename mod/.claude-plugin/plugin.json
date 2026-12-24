@@ -1,11 +1,11 @@
 {
   "name": "brainery-band",
-  "version": "0.1.0",
-  "description": "One quiet row above the prompt: how warm the cache is, how much this chat holds, how the week is going, and a small brain that shows when it works, sleeps or waits for you.",
+  "version": "0.2.0",
+  "description": "Beside the prompt: how warm the cache is, how much this chat holds, how the week is going, and a dolphin that shows when it works, sleeps or waits for you.",
   "license": "MIT",
   "types": "./types/index.d.ts",
   "userConfig": {
-    "language": { "type": "string", "title": "Language", "description": "Language of the row", "options": ["en", "tr"], "default": "en" },
+    "language": { "type": "string", "title": "Language", "description": "Language of the lines", "options": ["en", "tr"], "default": "en" },
     "cacheMinutes": { "type": "number", "title": "Cache minutes", "description": "How long the prompt cache lives after an answer: 60 on a Claude plan, 5 with an API key", "default": 60 }
   }
 }

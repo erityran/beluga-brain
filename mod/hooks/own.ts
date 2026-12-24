@@ -1,19 +1,38 @@
-// What differs from one installation to the next. The row itself is in register.tsx.
+// What differs from one installation to the next, the mascot included. The rest is in the other files.
 export const LANGUAGE: 'en' | 'tr' = 'en'
 
 // Optional: a command whose last line is an HTML page to open, for example a cost board. Adds a button.
 export const BOARD: string[] | null = null
 // Optional: files that start like this mean that work runs outside this chat.
 export const BUSY: { folder: string; prefix: string } | null = null
-
-// Optional: what an earlier version of the row kept for a chat.
+// Optional: what an earlier version kept for a chat.
 export const earlier = async (_get: (key: string) => Promise<unknown>, _id: string): Promise<object | undefined> => undefined
 
-// The little brain, drawn in units of one pixel; the eyes, the arms and the computer are added by the row.
-export const COLOR = '#E58FB1'
-const FOLD = '#C46A90'
-export const BODY =
-  `<rect x="8" y="10" width="3" height="2" fill="${COLOR}"/><rect x="13" y="10" width="3" height="2" fill="${COLOR}"/>` +
-  `<rect x="7" y="11" width="10" height="1" fill="${COLOR}"/><rect x="6" y="12" width="12" height="5" fill="${COLOR}"/>` +
-  `<rect x="11.5" y="10.5" width="1" height="2" fill="${FOLD}"/><rect x="8" y="11.4" width="1.6" height="0.6" fill="${FOLD}"/>` +
-  `<rect x="14.4" y="11.4" width="1.6" height="0.6" fill="${FOLD}"/><rect x="11.5" y="15.6" width="1" height="1.4" fill="${FOLD}"/>`
+// The mascot: a dolphin. Draw your own here, one letter for one pixel, 18 wide and 7 high, a dot for nothing.
+// K is the open eye. A lower-case k is the part of the eye that closes when it sleeps, so it takes the color of `skin`.
+// `sign` is the column where the question mark, the dots and the z stand. The two pictures take turns while it works.
+export const MASCOT = {
+  colors: { B: '#5AA9D6', D: '#3E87B5', L: '#D6ECF7', K: '#1F1F1F', k: '#1F1F1F' } as Record<string, string>,
+  skin: 'B',
+  sign: 12,
+  pictures: [
+    [
+      '......DD..........',
+      '....BDDDBBBB......',
+      'D..BBBBBBBBBBB....',
+      'DDBBBBBBBBBkBBBB..',
+      '.DDBBBLLLLLKLBBBB.',
+      'DD...LDDLLLLL.....',
+      'D......DD.........',
+    ],
+    [
+      '......DD..........',
+      '....BDDDBBBB......',
+      '...BBBBBBBBBBB....',
+      'DDBBBBBBBBBkBBBB..',
+      'DDDBBBLLLLLKLBBBB.',
+      '.D...LDLLLLLL.....',
+      '......DD..........',
+    ],
+  ],
+}

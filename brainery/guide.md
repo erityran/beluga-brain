@@ -38,6 +38,8 @@ For updates, get a separate trusted release or use the person's local copy. Prev
 
 For removal preview `PY -B -m brainery.setup remove --dry-run`. Explain that notes, personal edits, .brainery/ (index, ledger, backups) and .brainery-removed/ (code and restore tool) stay. Ask before running `PY -B -m brainery.setup remove --yes`. Give the printed restore command to the person. Keep both recovery folders until they are sure. Removing them permanently loses undo history. Check Git exclusions again before sharing the folder.
 
-## The row above the prompt
+## The dolphin beside the prompt
 
-An optional Claude Code add-on, never part of setup. For “show the row” say in two sentences what it shows: cache, context, pace of the week, and a brain with a question mark while a chat waits for the person. The person installs it: in a terminal chat `/plugin install brainery-band --marketplace erityran/brainery`, in the desktop app + next to the prompt, Plugins, Add marketplace with `erityran/brainery`, Add plugin. Never install it for them without a yes.
+An optional Claude Code add-on, never part of setup. For “show the dolphin” say in two sentences what it shows: cache, context, pace of the week, and a question mark while a chat waits for the person. The person installs it: in a terminal chat `/plugin install brainery-band --marketplace erityran/brainery`, in the desktop app + next to the prompt, Plugins, Add marketplace with `erityran/brainery`, Add plugin. Never install it for them without a yes.
+
+For another mascot copy the release folder to a place the person keeps. Redraw `MASCOT` in `mod/hooks/own.ts`, one letter for one pixel, 18 wide and 7 high. Leave the copied name and other files alone. Run `claude plugin validate mod` and `claude plugin test mod`. Show the person the pixels in the chat before they install. Then they add that folder as the marketplace instead of `erityran/brainery`. Draw animals, things or their own ideas, no company's character.

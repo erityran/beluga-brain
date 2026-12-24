@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
-import { drawing, paceOf, waitsForPerson } from './register'
+import { picture, svg } from './picture'
+import { paceOf, waitsForPerson } from './register'
 
 const NOW = Date.UTC(2027, 2, 3, 12)
 const BAND = { plugin: 'brainery-band', component: 'AbovePrompt', surface: 'desktop', props: { hasSurvey: false } } as const
@@ -18,6 +19,10 @@ const engine = (on: any, store: Record<string, unknown> = {}, rateLimits: unknow
     store[e.key] = e.value
     return { value: undefined }
   })
+  on('clock.after', (_: unknown, e: { fn?: () => void }) => {
+    e.fn?.()
+    return { value: undefined }
+  })
   on('fs.list', () => ({ value: [] }))
   on('agent.list', () => ({ value: [] }))
   on('turn.start', (_: unknown, e: { turnId: string }) => ({ turnId: e.turnId }))
@@ -33,7 +38,7 @@ test('cache, whole context and the pace of the week, and nothing else', async ($
     [{ kind: 'seven_day', percentUsed: 60, resetsAt: new Date(NOW + 3.5 * DAY).toISOString() }, { kind: 'five_hour', percentUsed: 77 }])
   await start($)
   const ui = await $.ui.mount(BAND as never)
-  for (const text of [/^42m$/, /^1\.2M$/, /3 compacted/, /^60%$/, /^10% ahead$/]) expect(await ui.find({ type: 'Text', text })).toBeDefined()
+  for (const text of [/^42m$/, /^1\.2M$/, /3×/, /^60%$/, /^ \+10$/]) expect(await ui.find({ type: 'Text', text })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /77/ })).toBeUndefined()
   clock.now += 60 * 60_000
   await ui.unmount()
@@ -78,8 +83,25 @@ test('the pace compares use with the part of the week that has passed', () => {
   expect(paceOf(10, reset(1.4), NOW)).toBe(-70)
 })
 
-test('the question mark is drawn only while it waits', () => {
-  expect(drawing(false, true).includes('#FACC15')).toBe(true)
-  expect(drawing(true, false).includes('#FACC15')).toBe(false)
-  expect(drawing(false, false).includes('>z<')).toBe(true)
+test('the question mark is drawn only while it waits, and the eye closes only in sleep', () => {
+  const has = (isWorking: boolean, asks: boolean, color: string) => picture({ isWorking, asks }, 0).flat().includes(color)
+  expect(has(false, true, '#FACC15')).toBe(true)
+  expect(has(true, false, '#FACC15')).toBe(false)
+  const eye = (isWorking: boolean) => picture({ isWorking, asks: false }, 3).flat().filter(c => c === '#1F1F1F').length
+  expect(eye(true) > eye(false)).toBe(true)
+  expect(svg({ isWorking: true, asks: false }).startsWith('<svg')).toBe(true)
+})
+
+test('with room beside the message box the row above stays away', async ($, on) => {
+  engine(on, { 'chat:one': { cacheAt: NOW, removed: 0, compacts: 0, asks: true } })
+  await start($)
+  const props = { maxColumns: 60, floatRows: 20, floatColumns: 100, isWorking: false, view: { kind: 'main' } }
+  for (const surface of ['desktop', 'terminal']) {
+    const beside = await $.ui.mount({ plugin: 'brainery-band', component: 'BesidePrompt', surface, props } as never)
+    expect(await beside.find({ type: 'Text', text: /60m/, in: 'beside' } as never)).toBeDefined()
+    await beside.unmount()
+  }
+  const narrow = await $.ui.mount({ plugin: 'brainery-band', component: 'BesidePrompt', surface: 'desktop', props: { ...props, maxColumns: 10 } } as never)
+  expect(await narrow.find({ type: 'Client' } as never)).toBeUndefined()
+  await narrow.unmount()
 })
