@@ -3,6 +3,7 @@
 ## 0.4.1
 
 - The whole test suite runs on Windows, macOS and Linux with every push.
+- Importing old material works from `/tmp` and `/var` on a Mac. Both lead into a system folder called `private`, which the import took for a private folder of the person.
 - Setup checks a Mac for Apple's developer tools before it touches Python, so no surprise window opens.
 - A first topic with a date now becomes a reminder. Before, two live installs kept the date only as text.
 - Lines from the person's own notes say “your note” instead of “my guess”. A plain update no longer asks which line to keep.

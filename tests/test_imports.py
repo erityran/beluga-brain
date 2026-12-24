@@ -3,6 +3,7 @@ import json
 import os
 import zipfile
 from contextlib import redirect_stdout
+from pathlib import PurePosixPath
 from unittest.mock import patch
 
 from brainery import imports, setup, undo
@@ -88,6 +89,15 @@ class History(Vault):
         self.assertEqual(p.read_bytes(), b"Read first")
         with self.assertRaises(ValueError):
             imports.scan("notes", p.parent / "private")
+
+    def test_system_folder_of_a_mac_is_not_a_private_folder(self):
+        # The first run on a Mac refused every import: /tmp and /var are links into /private there.
+        for platform, path, expected in (("darwin", "/private/var/folders/x/notes", True),
+                                         ("darwin", "/private/tmp/export/private/a.md", False),
+                                         ("darwin", "/Users/maya/Private/a.md", False),
+                                         ("linux", "/private/a.md", False)):
+            with self.subTest(path=path), patch.object(imports.sys, "platform", platform):
+                self.assertEqual(imports.allowed(PurePosixPath(path)), expected)
 
     def test_save_requires_selection_and_is_undoable(self):
         items = ["[chat | 2026-01-02 | you said this] short answers",

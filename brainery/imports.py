@@ -5,6 +5,7 @@ import json
 import os
 import re
 import stat
+import sys
 import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -15,6 +16,12 @@ from brainery.privacy import mask
 CAP = 8000
 
 
+def names(path):
+    """Folder names to judge. On a Mac /tmp and /var lead into /private, which is the system's, not the person's."""
+    found = [p.lower() for p in path.parts]
+    return found[2:] if sys.platform == "darwin" and found[:2] == ["/", "private"] else found
+
+
 class Scan(list):
     def __init__(self):
         super().__init__()
@@ -22,7 +29,7 @@ class Scan(list):
         self.unreadable = []
 
     def skip(self, path):
-        if any(p.lower() in ("private", ".brainery") for p in path.parts):
+        if any(p in ("private", ".brainery") for p in names(path)):
             self.private += 1
         else:
             self.helpers += 1
@@ -45,8 +52,8 @@ def config():
 
 
 def allowed(path):
-    return not any(p.lower() in {"private", "subagents", "helpers", ".brainery"} or
-                   p.lower().startswith(("agent-", "subagent-", "helper-")) for p in path.parts)
+    return not any(p in {"private", "subagents", "helpers", ".brainery"} or
+                   p.startswith(("agent-", "subagent-", "helper-")) for p in names(path))
 
 
 def linked(path):

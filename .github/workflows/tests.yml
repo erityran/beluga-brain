@@ -11,8 +11,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        python: ["3.9", "3.14"]
+        include:
+          - {os: ubuntu-24.04, python: "3.9"}  # the newest Ubuntu has no 3.9
+          - {os: ubuntu-latest, python: "3.14"}
+          - {os: macos-latest, python: "3.9"}
+          - {os: macos-latest, python: "3.14"}
+          - {os: windows-latest, python: "3.9"}
+          - {os: windows-latest, python: "3.14"}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
