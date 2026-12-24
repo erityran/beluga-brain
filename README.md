@@ -1,5 +1,7 @@
 # Brainery
 
+[![tests](https://github.com/erityran/brainery/actions/workflows/tests.yml/badge.svg)](https://github.com/erityran/brainery/actions/workflows/tests.yml)
+
 Not a second brain. The whole one.
 
 Every new chat with an AI can feel like meeting a stranger. You explain who you are, what you were doing and where you left off. Brainery was made to end that. It's a folder on your own computer where your agent keeps what it learns about you, your projects and your decisions. The next chat can pick up where you stopped.
@@ -17,7 +19,7 @@ Paste this one sentence into Claude Code.
 
 You need **Claude Code on this computer** and **Python 3.9 or newer** for the engine. Use a local session in the desktop app or terminal. A cloud session or web chat can't see your local folder. Want to skip Python? Start with plain notes and add the engine later.
 
-So far it's tested on Windows only. macOS and Linux run the same code, but nobody has tried them yet. If something breaks there, please open an issue.
+It runs on Windows, macOS and Linux. Every change is tested on all three, with Python 3.9 and 3.14. A whole setup talk has only been tried on Windows so far, so please open an issue if something feels off on a Mac or on Linux.
 
 The **check word** is a short phrase made just for this folder. It reaches the agent when the folder opens. Start a new chat there and ask “What do you know about me, and what is the check word?” The agent should tell you the phrase and run a check. That tells you whether the next chat picked up your notes and rules.
 
@@ -84,4 +86,4 @@ Run `PY -B -m unittest` from the release root. Tests use disposable folders. [MI
 
 **İkinci beynin değil, tamamı.**
 
-Brainery, Claude Code'un senin bilgisayarında tuttuğu bir not klasörü. Yeni bir sohbette “Nerede kalmıştık?” diye sorabilirsin. Notları kendin okuyup düzeltebilirsin. Arama ve otomatik geri alma için Python gerekir. Şimdilik yalnız Windows'ta denendi. Hangi bilgiyi yazacağına ajan karar verir. “Bunu hatırla” ya da “Bunu kaydetme” diyebilirsin. Başlamak için yukarıdaki cümleyi Claude Code'a yapıştır.
+Brainery, Claude Code'un senin bilgisayarında tuttuğu bir not klasörü. Yeni bir sohbette “Nerede kalmıştık?” diye sorabilirsin. Notları kendin okuyup düzeltebilirsin. Arama ve otomatik geri alma için Python gerekir. Windows, Mac ve Linux'ta çalışır. Hangi bilgiyi yazacağına ajan karar verir. “Bunu hatırla” ya da “Bunu kaydetme” diyebilirsin. Başlamak için yukarıdaki cümleyi Claude Code'a yapıştır.

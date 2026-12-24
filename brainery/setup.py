@@ -77,7 +77,7 @@ def detect(light=False):
     with closing(sqlite3.connect(":memory:")) as db:
         db.execute("CREATE VIRTUAL TABLE probe USING fts5(text)")
     print("Python", sys.version.split()[0], "with SQLite FTS5:", sys.executable)
-    print("Folder:", privacy.mask(str(root())))
+    print("Folder:", root())
     if any(x in str(root()).lower() for x in ("onedrive", "icloud", "mobile documents", "dropbox")):
         print("Synced folder: keep files available offline and pause conflicting edits.")
 
