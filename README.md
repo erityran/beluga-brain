@@ -81,9 +81,3 @@ Say “update my brain” or “remove Brainery”. Check the preview. Updates r
 ## Tests and license
 
 Run `PY -B -m unittest` from the release root. Tests use disposable folders. [MIT](LICENSE), © 2026 erityran. Thanks to [avenoxbeyin](https://github.com/avenoxai/avenoxbeyin) for the startup idea and [brainwarden](https://github.com/nikolajhellhoeflinger/brainwarden) for asking before reading and again before saving.
-
-## Türkçe özet
-
-**İkinci beynin değil, tamamı.**
-
-Brainery, Claude Code'un senin bilgisayarında tuttuğu bir not klasörü. Yeni bir sohbette “Nerede kalmıştık?” diye sorabilirsin. Notları kendin okuyup düzeltebilirsin. Arama ve otomatik geri alma için Python gerekir. Windows, Mac ve Linux'ta çalışır. Hangi bilgiyi yazacağına ajan karar verir. “Bunu hatırla” ya da “Bunu kaydetme” diyebilirsin. Başlamak için yukarıdaki cümleyi Claude Code'a yapıştır.
