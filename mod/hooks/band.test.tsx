@@ -72,9 +72,9 @@ test('a finished answer with a question keeps the question mark, also after a re
 })
 
 test('which endings wait for the person', () => {
-  for (const s of ['Shall I?', '**Hangisi olsun?**', 'Which one? Take your time.\nA or B?', 'Beğenirsen "bitti" yaz, repo\'yu açayım.', '"Listeyi çıkar" dersen başlarım.', 'Let me know which one.', '🟨 The file is still open.'])
+  for (const s of ['Shall I?', '**Hangisi olsun?**', 'Which one? Take your time.\nA or B?', 'Beğenirsen "bitti" yaz, repo\'yu açayım.', '"Listeyi çıkar" dersen başlarım.', 'Let me know which one.', '🟨 The file is still open.', 'Which file?\n- a.md\n- b.md', 'Sileyim mi?\n\nKaynaklar: a.md', 'Onay ver, başlayayım.'])
     expect(waitsForPerson(s)).toBe(true)
-  for (const s of ['Done.', 'Hepsi kaydedildi.', 'Neden mi?\n🏁 BİTTİ', 'Code:\n```\na ? b : c\nwhy?\n```\nFixed.', '']) expect(waitsForPerson(s)).toBe(false)
+  for (const s of ['Done.', 'Hepsi kaydedildi.', 'Neden bozuldu?\nTarih yanlıştı. Düzelttim.', '## What changed?\n\nTwo files.', 'Neden mi?\n🏁 BİTTİ', 'Code:\n```\na ? b : c\nwhy?\n```\nFixed.', '']) expect(waitsForPerson(s)).toBe(false)
 })
 
 test('the pace compares use with the part of the week that has passed', () => {

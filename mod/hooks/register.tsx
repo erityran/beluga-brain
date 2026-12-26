@@ -34,12 +34,13 @@ const WEEK = 7 * 86_400_000
 
 // True when the last lines of an answer leave something to the person: a question, or a plain "tell me".
 export const waitsForPerson = (answer: string) => {
-  const end = answer.replace(/```[\s\S]*?(```|$)/g, '').trim().slice(-600)
+  const end = answer.replace(/```[\s\S]*?(```|$)/g, '').replace(/^#+ .*$/gm, '').trim().slice(-600)
   // Agents that close with a box say it outright: 🏁 nothing open, 🟨 or 🟥 something is.
   if (end.includes('🏁')) return false
   return /🟨|🟥/u.test(end) ||
-    /\?["”»)*_\s]*$/m.test(end) ||
-    /\b(let me know|tell me|your call|say the word|waiting for you|söyle|dersen|onaylarsan|bekliyorum|yazman yeter)\b|["”*]\s*yaz\b/iu.test(end)
+    // The question closes its paragraph or has its choices listed below. "Why? Because..." answers itself.
+    /\?["”»)*_ \t]*(?=\s*$|\r?\n[ \t]*\r?\n|\r?\n[ \t]*(?:[-*•]|\d+[.)])[ \t])/.test(end) ||
+    /\b(let me know|tell me|your call|say the word|waiting for you|söyle|onay ver|dersen|onaylarsan|bekliyorum|yazman yeter)\b|["”*]\s*yaz\b/iu.test(end)
 }
 
 // Points of the week used beyond an even pace; below zero there is room left.
