@@ -18,7 +18,7 @@ from beluga.privacy import mask
 from beluga import inside, root, state
 
 
-INDEX_VERSION = 4  # Raise it when terms() changes, so old indexes are rebuilt.
+INDEX_VERSION = 5  # Raise it when terms() or mask() changes, so old indexes are rebuilt.
 
 
 def whole(word):

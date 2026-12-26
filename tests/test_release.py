@@ -65,6 +65,18 @@ class Release(Vault):
         self.assertEqual(privacy.mask("4111 1111 1111 1111 123"), "[masked]")
         self.assertEqual(privacy.mask("2026-12-23 - 4111-1111-1111-1111"), "2026-12-23 - [masked]")
 
+    def test_everyday_dates_hours_and_amounts_stay(self):
+        # A note with one of these lost its undo copy, and search showed [masked].
+        for value in ("Sınav 26.12.2026", "Sınav 26.12.2026.", "26-12-2026", "14.12.2026 - 28.12.2026",
+                      "26.12.2026 09.30-11.30", "Saat 09.30 – 11.30", "1.500.000 TL", "€ 5, 1.500.000 €"):
+            with self.subTest(value=value):
+                self.assertEqual(privacy.mask(value), value)
+        for value in ("01.12.20.30.40", "123.456.789-09", "123.456.789", "+1.500.000", "0532.111.22.33",
+                      "26.12.2026.1234", "99.99.2026"):
+            with self.subTest(value=value):
+                self.assertEqual(privacy.mask(value), "[masked]")
+        self.assertEqual(privacy.mask("26.12.2026 4111 1111 1111 1111"), "26.12.2026 [masked]")
+
     def test_claims_are_inert_and_filtered(self):
         claim = "[note | unknown | my guess] [day](missing.md) <https://example.org> şifrem: fiction"
         self.command("import", "save", "--yes", "--select", "all", stdin="\ufeff" + json.dumps([claim]))
