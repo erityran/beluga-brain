@@ -12,7 +12,7 @@ Find a fact with `PY -B -m beluga.ask WORDS`. Use the cited line. Use `--build-i
 
 Keep English file names because the engine follows those paths on every platform. Write the contents in the person's language. To add a language, add phrases to branch headers in that language and, for English notes, add a `beluga/dictionary.xx-en.txt` file with lines like `respaldo copia : backup snapshot`. See brain/Rules/README.md for Strong, Trigger, Exact and Exclude. For example, add `Strong: 测试, مفتاح, блокнот` near the top of a rule under `brain/Rules/`. Use a comma between phrases. Other languages may need their own lists.
 
-Start a journal line with YYYY-MM-DD, optionally after a list mark. Use `[x]` before the date or `Done` or `Bitti` immediately after it. Reminders run from today through day 14. Run `PY -B -m beluga.hooks.threads` for all topic warnings.
+Start a journal line with YYYY-MM-DD, optionally after a list mark. Use `[x]` before the date or `Done` or `Bitti` immediately after it. Reminders run from today through day 14. Up to two steps from the last 14 days that are not marked done come first. Run `PY -B -m beluga.hooks.threads` for all topic warnings.
 
 ## Old material
 

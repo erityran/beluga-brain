@@ -51,7 +51,7 @@ def lines(path):
 
 
 def startup():
-    due, topics = [], []
+    due, late, topics = [], [], []
     today = date.today()
     for line in lines(inside("brain/Journal.md")):
         match = re.match(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[ \]\s+)?(\d{4}-\d\d-\d\d)(?=\s|$)(.*)", line)
@@ -63,12 +63,17 @@ def startup():
             continue
         if today <= day <= today + timedelta(days=14):
             due.append((day, "Due " + match[1] + match[2][:150]))
+        elif today - timedelta(days=14) <= day < today:
+            # An unfinished step used to vanish the morning after its date.
+            late.append((day, "Past, not marked done " + match[1] + match[2][:150]))
     for path in sorted(inside("brain/Threads").glob("*.md")):
         for line in lines(path):
             if re.match(r"^- \*\*.+?\*\*", line) and not re.search(
                     r"\b(done|closed|bitti|kapalı|tamamlandı)\b|next:\s*none", line, re.I):
                 topics.append("Open " + line[2:162])
-    result = [line for _, line in sorted(due)[:4 if topics else 5]]
+    # The two latest past steps at most, so old lines cannot crowd out coming dates.
+    late = sorted(late)[-2:]
+    result = [line for _, line in late + sorted(due)[:(4 if topics else 5) - len(late)]]
     return "\n".join(filter(None, [tip(), *result, *topics[:5-len(result)]]))
 
 

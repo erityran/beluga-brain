@@ -65,6 +65,18 @@ class Release(Vault):
         self.assertEqual(privacy.mask("4111 1111 1111 1111 123"), "[masked]")
         self.assertEqual(privacy.mask("2026-12-23 - 4111-1111-1111-1111"), "2026-12-23 - [masked]")
 
+    def test_everyday_dates_hours_and_amounts_stay(self):
+        # A note with one of these lost its undo copy, and search showed [masked].
+        for value in ("Sınav 26.12.2026", "Sınav 26.12.2026.", "26-12-2026", "14.12.2026 - 28.12.2026",
+                      "26.12.2026 09.30-11.30", "Saat 09.30 – 11.30", "1.500.000 TL", "€ 5, 1.500.000 €"):
+            with self.subTest(value=value):
+                self.assertEqual(privacy.mask(value), value)
+        for value in ("01.12.20.30.40", "123.456.789-09", "123.456.789", "+1.500.000", "0532.111.22.33",
+                      "26.12.2026.1234", "99.99.2026"):
+            with self.subTest(value=value):
+                self.assertEqual(privacy.mask(value), "[masked]")
+        self.assertEqual(privacy.mask("26.12.2026 4111 1111 1111 1111"), "26.12.2026 [masked]")
+
     def test_claims_are_inert_and_filtered(self):
         claim = "[note | unknown | my guess] [day](missing.md) <https://example.org> şifrem: fiction"
         self.command("import", "save", "--yes", "--select", "all", stdin="\ufeff" + json.dumps([claim]))
@@ -336,11 +348,11 @@ class Release(Vault):
     def test_startup_due_open_and_tips(self):
         self.put("brain/Core.md", "# Core")
         self.put("brain/Threads/work.md", "- **Active** Open\n- **Finished** (done)")
-        self.put("brain/Journal.md", "\n".join(f"{date.today()+timedelta(days=n)} step{n}" for n in (-1, 14, 15)))
+        self.put("brain/Journal.md", "\n".join(f"{date.today()+timedelta(days=n)} step{n}" for n in (-15, -1, 14, 15)))
         text = context({})
-        for line in ("step14", "Active"):
+        for line in ("Past, not marked done", "step-1", "step14", "Active"):
             self.assertIn(line, text)
-        for line in ("step-1", "step15", "Open **Finished"):
+        for line in ("step-15", "step15", "Open **Finished"):
             self.assertNotIn(line, text)
         self.put("brain/Threads/work.md", "- **Item** Open\n" * 10)
         self.assertEqual(len(startup().splitlines()), 5)
@@ -350,6 +362,14 @@ class Release(Vault):
         self.assertNotIn("Try asking", startup())
         prompt_tip("no more tips")
         self.assertTrue(json.loads(self.text(".beluga/tips.json"))["off"])
+
+    def test_past_steps_leave_room_for_coming_dates(self):
+        # Yesterday's unfinished step vanished without a word.
+        day = lambda n: date.today() + timedelta(days=n)
+        self.put("brain/Journal.md", "\n".join([f"{day(n)} step{n}" for n in (-9, -3, -2, 1, 2, 3, 4)]
+                                               + [f"- [x] {day(-1)} shipped", f"{day(-1)} Bitti sent"]))
+        lines = startup().splitlines()
+        self.assertEqual([line.rsplit("step")[-1] for line in lines], ["-3", "-2", "1", "2", "3"])
 
     def test_turkish_long_topic_utf8_console(self):
         self.put("brain/Threads/work.md", "- **İş** " + "ö" * 320)

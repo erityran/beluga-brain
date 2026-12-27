@@ -30,7 +30,20 @@ ATTACHED = re.compile(
     r"mot de passe|api[_-]?key|access[_-]?key|access[_-]?token|pwd|passwd|github_token|token(?!s\b)|secret(?!s\b))"
     r"(?!s\b)[\w-]+[^\s,;|:='\".]*|(?<!\w)(?:token|secret|pin)[\w-]*\d[\w-]*")
 # A date beside a card must not consume the card's first digits.
-NUMBER = re.compile(r"(?<!\d)\d{4}-\d\d-\d\d(?!\d)|(?<!\d)\+?\d(?:[ \t().-]*\d){6,}(?!\d)")
+# Day-first dates, dotted clock ranges and amounts with a currency looked like phone
+# numbers. Search hid them and undo refused the whole note.
+NUMBER = re.compile(
+    r"""(?ix)
+    (?P<keep>
+        (?<!\d)\d{4}-\d\d-\d\d(?!\d)
+        |(?<![\d+])(?<!\d[.-])(?:
+            (?:0?[1-9]|[12]\d|3[01])(?P<sep>[.-])(?:0?[1-9]|1[0-2])(?P=sep)(?:19|20)\d\d
+            |(?:[01]?\d|2[0-3])\.[0-5]\d[ ]?[-–][ ]?(?:[01]?\d|2[0-3])\.[0-5]\d
+        )(?![.-]?\d)
+        |(?<![\d+])(?<!\d[.-])\d{1,3}(?:\.\d{3})+(?=[ ]?(?:TL|TRY|EUR|USD|₺|€|\$)(?!\w))
+    )
+    |(?<!\d)\+?\d(?:[ \t().-]*\d){6,}(?!\d)
+    """)
 
 
 def luhn(digits):
@@ -43,9 +56,9 @@ def luhn(digits):
 
 def number(match):
     value = match[0]
-    digits = re.sub(r"\D", "", value)
-    if re.fullmatch(r"\d{4}-\d\d-\d\d", value):
+    if match["keep"]:
         return value
+    digits = re.sub(r"\D", "", value)
     if len(digits) <= 12 or (len(digits) <= 15 and value.startswith("+")):
         return "[masked]"
     # A second number (e.g. a printed security code) can follow a card.
