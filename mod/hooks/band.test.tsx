@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { shapes } from './mascot'
+import { body, TRICK, trickAt } from './mascot'
 import { strips, svg } from './picture'
 import { paceOf, waitsForPerson } from './register'
 
@@ -88,14 +88,44 @@ test('the question mark is drawn only while it waits, and every movement ends wh
   const moods = [{ isWorking: true, asks: false }, { isWorking: false, asks: true }, { isWorking: false, asks: false }]
   expect(moods.map(m => strips(m, 1).some(s => s.color === '#FACC15'))).toEqual([false, true, false])
   for (const m of moods) {
-    expect(JSON.stringify(shapes(m, 0).slice(0, 7).map(s => s.points[0]?.map(v => v.toFixed(3))))).toBe(JSON.stringify(shapes(m, 2 * Math.PI - 1e-9).slice(0, 7).map(s => s.points[0]?.map(v => v.toFixed(3)))))
+    expect(JSON.stringify(body(m, 0).map(s => s.points[0]?.map(v => v.toFixed(3))))).toBe(JSON.stringify(body(m, 2 * Math.PI - 1e-9).map(s => s.points[0]?.map(v => v.toFixed(3)))))
     for (let phase = 0; phase < 6.28; phase += 0.4) {
       const all = strips(m, phase)
       expect(all.length < 500).toBe(true)
       expect(all.every(s => s.top > -0.2 && s.top + s.height < 6.1 && s.left > -0.3 && s.left + s.width < 18.3)).toBe(true)
     }
-    expect(svg(m).length < 80_000).toBe(true)
+    // The engine takes no image longer than this.
+    expect(svg(m).length < 131_072).toBe(true)
+    // One picture that bends, not a row of stills; at work a second one for the somersault.
+    expect(svg(m).split('attributeName="opacity"').length - 1).toBe(m.isWorking ? 2 : 0)
   }
+})
+
+test('about every half minute of work it turns a somersault, inside its room and back to where it was', () => {
+  const m = { isWorking: true, asks: false }
+  const ends = (trick: number) => JSON.stringify(body(m, 0, trick).map(s => s.points[0]?.map(v => v.toFixed(2))))
+  expect(ends(1e-9)).toBe(ends(0))
+  expect(ends(1 - 1e-9)).toBe(ends(0))
+  let turned = 0
+  for (let rounds = 0; rounds < TRICK.every; rounds += 0.1) {
+    const trick = trickAt(m, rounds)
+    expect(trickAt({ isWorking: false, asks: false }, rounds) + trickAt({ isWorking: true, asks: true }, rounds)).toBe(0)
+    if (trick === 0) continue
+    turned += 1
+    const all = strips(m, (rounds % 1) * 2 * Math.PI, trick)
+    expect(all.length < 500 && all.every(s => s.top > -0.2 && s.top + s.height < 6.1 && s.left > -0.3 && s.left + s.width < 18.3)).toBe(true)
+  }
+  expect(Math.abs(turned - TRICK.takes * 10) < 2).toBe(true)
+})
+
+test('the wave runs from the nose through the body to the tail', () => {
+  const m = { isWorking: true, asks: false }
+  // The round in which a point of the back stands highest; the outline goes from the tail to the nose.
+  const backs = Array.from({ length: 32 }, (_, n) => body(m, n / 5)[3]?.points.map(p => p[1]) ?? [])
+  const highest = (i: number) => backs.reduce((best, b, n) => (b[i]! < backs[best]![i]! ? n : best), 0) / 5
+  const after = (i: number) => (highest(i) - highest(24) + 2 * Math.PI) % (2 * Math.PI)
+  expect(after(12) > 0.5).toBe(true)
+  expect(after(0) > after(12) + 0.5).toBe(true)
 })
 
 test('with room beside the message box the row above stays away', async ($, on) => {

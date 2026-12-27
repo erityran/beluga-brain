@@ -1,6 +1,6 @@
 import type { ClientModule } from 'claude-code'
 
-import { roundOf } from './mascot'
+import { roundOf, TRICK, trickAt } from './mascot'
 import { halves, HIGH, strips, WIDE } from './picture'
 
 // The mascot and a few short lines in the free space beside the message box.
@@ -9,20 +9,22 @@ type Props = { lines: Part[][]; isWorking: boolean; asks: boolean; hasBoard: boo
 
 const FRAME = 0.12
 // What the clock needs of the last drawing.
-let mood = { pace: 1, step: 0.1, phase: 0 }
+let mood = { pace: 1, step: 0.1, rounds: 0 }
 
-const Beside: ClientModule<Props, { phase: number }> = (props, surface) => {
+const Beside: ClientModule<Props, { rounds: number }> = (props, surface) => {
   const { Box, Text } = surface.elements
-  if (surface.state === undefined) surface.setState({ phase: 0 })
+  if (surface.state === undefined) surface.setState({ rounds: 0 })
   // The next picture follows the one on screen: asleep it breathes slowly and is drawn less often.
-  const phase = surface.state?.phase ?? 0
+  const rounds = surface.state?.rounds ?? 0
+  const phase = (rounds % 1) * 2 * Math.PI
+  const trick = trickAt(props, rounds)
   const pace = props.isWorking || props.asks ? 1 : 3
-  mood = { pace, step: (FRAME * pace * 2 * Math.PI) / roundOf(props), phase }
+  mood = { pace, step: (FRAME * pace) / roundOf(props), rounds }
   if (surface.state === undefined) {
     let n = 0
     surface.every(FRAME * 1000, () => {
       n += 1
-      if (n % mood.pace === 0 && surface.isWindowFocused && !surface.isMotionReduced) surface.setState({ phase: (mood.phase + mood.step) % (2 * Math.PI) })
+      if (n % mood.pace === 0 && surface.isWindowFocused && !surface.isMotionReduced) surface.setState({ rounds: (mood.rounds + mood.step) % TRICK.every })
     })
   }
   // The board is the last line.
@@ -30,7 +32,7 @@ const Beside: ClientModule<Props, { phase: number }> = (props, surface) => {
     if (e.type === 'up' && props.hasBoard && e.x > WIDE && e.y === HIGH - 1) surface.post({ type: 'board' })
   })
   const mascot = props.isTerminal
-    ? halves(props, phase).reduce<(string | null)[][][]>((rows, row, i) => {
+    ? halves(props, phase, trick).reduce<(string | null)[][][]>((rows, row, i) => {
       if (i % 2 === 0) rows.push([row])
       else rows[rows.length - 1]?.push(row)
       return rows
@@ -44,7 +46,7 @@ const Beside: ClientModule<Props, { phase: number }> = (props, surface) => {
         })}
       </Box>
     ))
-    : strips(props, phase).map((s, i) => (
+    : strips(props, phase, trick).map((s, i) => (
       <Box key={`s${i}`} position="absolute" left={s.left} top={s.top} width={s.width} height={s.height} backgroundColor={s.color} />
     ))
   return (

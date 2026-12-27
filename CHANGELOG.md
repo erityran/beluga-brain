@@ -1,5 +1,9 @@
 # Changelog
 
+## Not released yet
+
+- The beluga beside the prompt really swims. The wave starts at the nose, bends the whole body and leaves at the fluke, and bubbles stay behind. About every half minute of work it turns a somersault.
+
 ## 0.5.0
 
 - New name: Beluga Brain. Up to 0.4.1 it was called Brainery and was never public.
